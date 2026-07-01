@@ -10,8 +10,9 @@ implementation/build/
 implementation/dist/
 implementation/build_log.txt
 
-# Packaged application (large binaries) - build locally with build.bat
-SAS_TOC_Workflow_Tool/
+# Packaged application (SAS_TOC_Workflow_Tool/) IS committed so others can
+# download and run the .exe directly. build/ and dist/ stay ignored: they are
+# regenerable PyInstaller scratch, and dist/ just duplicates the folder above.
 
 # Virtual environments
 .venv/

@@ -1,0 +1,4 @@
+# The packaged application is a binary distribution: never apply text/EOL
+# conversion to anything under it, so the .exe and its runtime data files are
+# stored and checked out byte-for-byte.
+SAS_TOC_Workflow_Tool/** -text
