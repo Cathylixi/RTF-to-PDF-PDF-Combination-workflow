@@ -1,0 +1,205 @@
+# SAS-TOC Workflow Tool
+
+This project is an end-to-end desktop tool that produces a combined PDF with
+bookmarks and a clickable Table of Contents page from SAS TFL outputs. The
+previous RTF-to-PDF tool, the PDF bookmark tool, and the Combine PDF tool have
+all been merged into this single application.
+
+It offers two entry points:
+
+- **Run Full RTF-to-SAS-TOC Workflow** — convert a folder of `.rtf` files to
+  PDF and combine them (optionally mixing in existing PDFs).
+- **Combine Existing PDFs + Add Bookmarks** — combine PDFs you already have,
+  skipping the Microsoft Word conversion entirely.
+
+The output can be a single `combined_pdf.pdf` or, if you choose, separate
+`combined_table.pdf` / `combined_figure.pdf` / `combined_listing.pdf` files.
+
+For a plain-language feature overview, see [FEATURES.md](FEATURES.md).
+
+## Functionality
+
+### A. Run Full RTF-to-SAS-TOC Workflow
+
+The user selects **one folder** that contains the source `.rtf` files. The
+tool then runs the pipeline:
+
+1. Scan the `.rtf` files in the folder (and optionally subfolders).
+2. **Pop up the file-selection checklist.** Every scanned RTF is listed with a
+   checkbox (all checked by default, with `Select All` / `Clear All`). Only the
+   checked files are processed.
+3. Start Microsoft Word in the background and convert each selected RTF to a PDF
+   next to the original file. The TFL title is extracted from the Word header at
+   the same time.
+4. **Ask whether to add existing PDFs.** Optionally pick another folder and
+   check which existing PDFs to bring in. Selected PDFs are **copied into the
+   working folder** (originals untouched) and take their **file name as the
+   title**. You can add from more than one folder.
+5. **Pop up the Customize Combine Order dialog.** All files (converted + added)
+   are grouped into `Table` / `Figure` / `Listing` / `Other`. You can re-order
+   the four categories on the left and re-order individual files inside the
+   selected category on the right. Click `Confirm` to continue, or `Cancel` to
+   abort.
+6. Write `TOC.xlsx` in the same folder, using the order you just chose:
+
+   ```text
+   FILENAME           FINAL_TITLE
+   ```
+
+   `FILENAME` is the base name of the file (no extension), for example
+   `t-14-01-01`. `FINAL_TITLE` is the concatenated `Table / Figure / Listing`
+   title from the Word page header (or the file name, for added PDFs).
+7. Read the freshly generated `TOC.xlsx` and match each row to a PDF.
+8. Write one top-level bookmark into each matched PDF using `FINAL_TITLE`.
+9. Combine the matched PDFs in the user-defined order, preserving each PDF's
+   bookmarks, and optionally insert a clickable Table of Contents page. The
+   result is either a single `combined_pdf.pdf` or, if **Split into separate
+   T/F/L files** is checked, one `combined_<category>.pdf` per category.
+
+### B. Combine Existing PDFs + Add Bookmarks (skip conversion)
+
+For when the outputs already exist as PDF (for example BIMO listings) and you do
+not want to re-run the Word conversion. Microsoft Word is not used at all.
+
+1. Select the folder of existing PDFs.
+2. Provide the titles via an Excel with `FILENAME` + `FINAL_TITLE` columns:
+   leave the **Title Excel** box blank to auto-use the folder's `TOC.xlsx`, or
+   click **Browse Excel...** to choose one.
+3. Pick which PDFs to include from the same checklist as above.
+4. Adjust the combine order, then bookmark, combine, and (optionally) build the
+   clickable TOC — with the same single-file / split-by-T/F/L choice as above.
+
+### Combine failure handling
+
+If a PDF can't be combined (e.g. damaged or encrypted), the tool **stops at that
+file and keeps the ones that already worked**, saving them to
+`combined_pdf_partial.pdf` (or `combined_<category>_partial.pdf` when splitting).
+The log reports exactly which file (e.g. "file 10 of 25") stopped it. The
+individual PDFs and `TOC.xlsx` are left intact, so you can retry via
+**Combine Existing PDFs** and un-check the problem file. (If the combine fails
+only because the whole set is too large to write at once, the rescue file cannot
+be produced.)
+
+## Project Structure
+
+```text
+SAS-TOC workflow/
+├── README.md
+├── FEATURES.md
+├── SAS_TOC_Workflow_Tool/
+│   ├── SAS_TOC_Workflow_Tool.exe
+│   └── _internal/
+└── implementation/
+    ├── main.py
+    ├── requirements.txt
+    ├── build.bat
+    ├── ui/
+    │   ├── __init__.py
+    │   ├── main_window.py
+    │   ├── sort_dialog.py
+    │   └── file_select_dialog.py
+    ├── core/
+    │   ├── __init__.py
+    │   ├── rtf_scanner.py
+    │   ├── title_extractor.py
+    │   ├── word_converter.py
+    │   ├── toc_excel_writer.py
+    │   ├── sorter.py
+    │   ├── excel_reader.py
+    │   ├── pdf_scanner.py
+    │   ├── matcher.py
+    │   ├── bookmark_writer.py
+    │   ├── pdf_combiner.py
+    │   ├── toc_generator.py
+    │   └── workflow_runner.py
+    └── utils/
+        ├── __init__.py
+        ├── models.py
+        └── logger.py
+```
+
+## Directly Use
+
+Double click:
+
+```text
+SAS_TOC_Workflow_Tool/SAS_TOC_Workflow_Tool.exe
+```
+
+Then either:
+
+- select an RTF folder and click `Run Full RTF-to-SAS-TOC Workflow`, or
+- select a folder of existing PDFs and click
+  `Combine Existing PDFs + Add Bookmarks`.
+
+## Run in Development
+
+From the `implementation` folder:
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+## Build
+
+From the `implementation` folder:
+
+```bat
+build.bat
+```
+
+The packaged application will be generated under:
+
+```text
+implementation/dist/SAS_TOC_Workflow_Tool
+```
+
+The ready-to-use copy is placed under:
+
+```text
+SAS_TOC_Workflow_Tool/SAS_TOC_Workflow_Tool.exe
+```
+
+## Requirements
+
+- Windows
+- Microsoft Word installed (used for RTF rendering through COM)
+- Python dependencies for development: `openpyxl`, `pypdf`, `PyMuPDF`,
+  `pywin32`, and `pyinstaller`
+
+## Notes
+
+- The RTF-to-PDF stage is single-threaded because Word COM automation is
+  not reliable for concurrent conversions.
+- Each Word document is closed after conversion to avoid hidden
+  `WINWORD.EXE` processes.
+- The TFL title is detected by reading only the Word page headers and
+  keeping only paragraphs that are centered. Boilerplate such as
+  `Syndax Pharmaceuticals, Inc.`, `Protocol: ...`, and `Page X of Y` is
+  filtered out automatically because those lines are not centered.
+- `TOC.xlsx` is always regenerated to match the most recent run.
+- Only the files you selected are combined; unrelated PDFs already present in
+  the folder are not merged unless you deliberately bring them in through the
+  **Add existing PDFs** step or the **Combine Existing PDFs** mode.
+- Added existing PDFs are **copied** into the working folder (originals are never
+  modified). If a name clashes with an existing file, an `_added` suffix is used.
+- Generated outputs (`combined_pdf.pdf`, the `combined_<category>.pdf` split
+  files, and any `_partial` rescue files) are automatically excluded when the
+  folder is re-scanned, so they are never fed back into a later combine.
+- The final output is `combined_pdf.pdf` in the selected folder, or the separate
+  `combined_table.pdf` / `combined_figure.pdf` / `combined_listing.pdf` files
+  when **Split into separate T/F/L files** is checked. Splitting is one or the
+  other — the single combined file is not produced when splitting.
+- If `combined_pdf.pdf` already exists, the tool asks for confirmation
+  before overwriting it.
+- The combine-order dialog appears between the RTF-to-PDF stage and the
+  TOC.xlsx stage. Re-ordering only changes the row order inside
+  `TOC.xlsx`, the bookmark order, and the page order of the combined
+  PDF; it does not regenerate any PDFs.
+- Cancelling the combine-order dialog aborts the rest of the workflow.
+  The PDFs that were already generated remain in the folder.
+- The `Create clickable TOC page in combined PDF` checkbox is enabled by
+  default and uses PyMuPDF to draw the TOC pages.
+- No files are uploaded online; the conversion happens locally through
+  Microsoft Word and Python libraries.

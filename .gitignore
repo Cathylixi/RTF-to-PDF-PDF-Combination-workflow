@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# PyInstaller build / packaging artifacts
+build/
+dist/
+*.spec
+implementation/build/
+implementation/dist/
+implementation/build_log.txt
+
+# Packaged application (large binaries) - build locally with build.bat
+SAS_TOC_Workflow_Tool/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Logs
+*.log
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
