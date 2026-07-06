@@ -174,6 +174,7 @@ def run_rtf_conversion_phase(
     overwrite_output: bool = False,
     create_toc: bool = True,
     split_by_tfl: bool = False,
+    skip_bad_files: bool = False,
     rtf_files: list[str] | None = None,
     on_progress: ProgressCallback | None = None,
 ) -> Phase1Result:
@@ -223,6 +224,7 @@ def run_rtf_conversion_phase(
         overwrite_output=overwrite_output,
         create_toc=create_toc,
         split_by_tfl=split_by_tfl,
+        skip_bad_files=skip_bad_files,
         output_filename=output_filename,
         rtf_total=len(rtf_files),
         rtf_converted=conversion.converted,
@@ -238,6 +240,8 @@ def build_pdf_phase1(
     overwrite_output: bool = False,
     create_toc: bool = True,
     split_by_tfl: bool = False,
+    skip_bad_files: bool = False,
+    base_pdf: str = "",
     output_filename: str = DEFAULT_OUTPUT_FILENAME,
     selected_pdf_paths: set[str] | None = None,
     on_progress: ProgressCallback | None = None,
@@ -313,6 +317,8 @@ def build_pdf_phase1(
         overwrite_output=overwrite_output,
         create_toc=create_toc,
         split_by_tfl=split_by_tfl,
+        skip_bad_files=skip_bad_files,
+        base_pdf=base_pdf,
         output_filename=output_filename,
         rtf_total=len(pdf_files),
         rtf_converted=len(pdf_files),
@@ -451,13 +457,22 @@ def run_combine_phase(
             on_progress,
         )
     else:
+        # Resume: if a partial base PDF is provided, put it first so the
+        # already-combined files lead and the newly-selected ones follow.
+        combine_inputs = list(bookmarked_paths)
+        resuming = bool(phase1.base_pdf) and os.path.exists(phase1.base_pdf)
+        if resuming:
+            progress(f"Resuming from {os.path.basename(phase1.base_pdf)}...")
+            combine_inputs = [phase1.base_pdf] + combine_inputs
+
         combine_result = combine_pdfs(
             folder_path,
             output_filename=output_filename,
             overwrite=phase1.overwrite_output,
             preserve_bookmarks=True,
             create_toc=phase1.create_toc,
-            input_files=bookmarked_paths,
+            input_files=combine_inputs,
+            skip_bad_files=phase1.skip_bad_files,
             on_progress=on_progress,
         )
         result.output_path = combine_result.output_path
@@ -465,6 +480,19 @@ def run_combine_phase(
         result.combined_files = combine_result.total_files
         result.total_pages = combine_result.total_pages
         result.toc_pages = combine_result.toc_pages
+        result.skipped_files = list(combine_result.skipped_files)
+
+        if resuming:
+            # The partial has been folded into the complete output; remove it
+            # and its manifest so they are not left behind or re-used.
+            base_root = os.path.splitext(phase1.base_pdf)[0]
+            for leftover in (phase1.base_pdf, f"{base_root}.filelist.txt"):
+                if os.path.exists(leftover):
+                    try:
+                        os.remove(leftover)
+                    except OSError:
+                        pass
+            progress("Removed the partial file after resuming.")
 
     progress("Full RTF-to-SAS-TOC workflow completed successfully.")
     return result
@@ -496,6 +524,29 @@ def run_rtf_sas_toc_workflow(
     ordered = flatten_grouped_results(grouped, list(DEFAULT_CATEGORY_ORDER))
 
     return run_combine_phase(phase1, ordered, on_progress=on_progress)
+
+
+def find_partial_resume(
+    folder_path: str,
+    output_filename: str = DEFAULT_OUTPUT_FILENAME,
+) -> tuple[str, set[str]] | None:
+    """If a previous stopped run left a partial PDF plus its manifest, return
+    ``(partial_path, already_combined_names)``; otherwise ``None``.
+
+    ``already_combined_names`` are the source PDF file names already folded into
+    the partial, used to pre-uncheck them in the file-selection dialog.
+    """
+    root, ext = os.path.splitext(output_filename)
+    partial_path = os.path.join(folder_path, f"{root}_partial{ext}")
+    manifest_path = os.path.join(folder_path, f"{root}_partial.filelist.txt")
+    if not (os.path.isfile(partial_path) and os.path.isfile(manifest_path)):
+        return None
+    try:
+        with open(manifest_path, encoding="utf-8") as manifest_file:
+            names = {line.strip() for line in manifest_file if line.strip()}
+    except OSError:
+        return None
+    return partial_path, names
 
 
 def add_external_pdfs(
@@ -604,6 +655,7 @@ def _combine_split_by_tfl(
                 preserve_bookmarks=True,
                 create_toc=phase1.create_toc,
                 input_files=paths,
+                skip_bad_files=phase1.skip_bad_files,
                 on_progress=on_progress,
             )
         except Exception as exc:
@@ -617,6 +669,7 @@ def _combine_split_by_tfl(
         result.combined_files += combine_result.total_files
         result.total_pages += combine_result.total_pages
         result.toc_pages += combine_result.toc_pages
+        result.skipped_files.extend(combine_result.skipped_files)
         progress(f"Wrote {out_name} ({combine_result.total_pages} page(s)).")
 
     if produced == 0:

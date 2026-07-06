@@ -71,14 +71,26 @@ not want to re-run the Word conversion. Microsoft Word is not used at all.
 
 ### Combine failure handling
 
-If a PDF can't be combined (e.g. damaged or encrypted), the tool **stops at that
-file and keeps the ones that already worked**, saving them to
-`combined_pdf_partial.pdf` (or `combined_<category>_partial.pdf` when splitting).
-The log reports exactly which file (e.g. "file 10 of 25") stopped it. The
-individual PDFs and `TOC.xlsx` are left intact, so you can retry via
-**Combine Existing PDFs** and un-check the problem file. (If the combine fails
-only because the whole set is too large to write at once, the rescue file cannot
-be produced.)
+A checkbox — **"On error, skip the bad file and finish (else stop and keep a
+partial)"** — controls what happens when a PDF can't be combined (e.g. damaged or
+encrypted):
+
+- **Skip (default):** the bad file is skipped and the rest are combined, so a
+  single run yields a complete output missing only that file. Skipped files are
+  reported in the log and a popup.
+- **Stop:** the tool stops at the bad file and saves the good ones to
+  `combined_pdf_partial.pdf` (or `combined_<category>_partial.pdf` when
+  splitting), plus a `..._partial.filelist.txt` manifest of what it contains. The
+  log names the file that stopped it.
+
+**Resuming a Stop:** rerun **Combine Existing PDFs** on the folder — the tool
+detects the leftover partial and offers to resume it. The files already in the
+partial are auto-unchecked (labelled "already combined") in the selection dialog,
+the rest are appended onto the partial to form one complete PDF, and the partial
+and its manifest are removed afterwards.
+
+(If the combine fails only because the whole set is too large to write at once,
+neither the skip nor the partial rescue can help.)
 
 ## Project Structure
 

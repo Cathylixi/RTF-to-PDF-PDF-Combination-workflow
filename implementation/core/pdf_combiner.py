@@ -19,6 +19,7 @@ def combine_pdfs(
     preserve_bookmarks: bool = True,
     create_toc: bool = True,
     input_files: list[str] | None = None,
+    skip_bad_files: bool = False,
     on_progress: ProgressCallback | None = None,
 ) -> CombineResult:
     def progress(message: str) -> None:
@@ -41,6 +42,7 @@ def combine_pdfs(
     root, ext = os.path.splitext(output_filename)
     partial_filename = f"{root}_partial{ext}"
     partial_path = os.path.join(folder_path, partial_filename)
+    manifest_path = os.path.join(folder_path, f"{root}_partial.filelist.txt")
 
     temp_path = os.path.join(folder_path, f".{output_filename}.tmp.pdf")
     partial_tmp = os.path.join(folder_path, f".{partial_filename}.tmp.pdf")
@@ -51,7 +53,8 @@ def combine_pdfs(
     writer = PdfWriter()
     total_pages = 0
     toc_pages = 0
-    appended = 0
+    appended_paths: list[str] = []
+    skipped_files: list[str] = []
     failed_info: tuple[int, str, str] | None = None
 
     progress(f"Combining {len(pdf_paths)} PDF file(s).")
@@ -71,7 +74,15 @@ def combine_pdfs(
                 page_count = len(reader.pages)
                 writer.append(pdf_path, import_outline=preserve_bookmarks)
             except Exception as exc:
-                # Stop at the first bad file, keep everything combined so far.
+                if skip_bad_files:
+                    # Skip mode: drop the bad file and keep combining the rest.
+                    skipped_files.append(file_name)
+                    progress(
+                        f"[WARNING] Skipped file {index}/{len(pdf_paths)} "
+                        f"({file_name}): {exc}"
+                    )
+                    continue
+                # Stop mode: stop at the bad file, keep everything so far.
                 failed_info = (index, file_name, str(exc))
                 progress(
                     f"[ERROR] Combine stopped at file {index}/{len(pdf_paths)}: "
@@ -80,24 +91,36 @@ def combine_pdfs(
                 break
 
             total_pages += page_count
-            appended += 1
+            appended_paths.append(pdf_path)
             progress(f"Added {page_count} page(s) from {file_name}.")
 
+        appended = len(appended_paths)
         if appended == 0:
             if failed_info is not None:
                 _, name, err = failed_info
                 raise RuntimeError(f"Combine failed on the first file ({name}): {err}")
+            if skipped_files:
+                raise RuntimeError(
+                    "Every selected PDF failed to combine: " + ", ".join(skipped_files)
+                )
             raise ValueError("No PDF pages were available to combine.")
 
         if failed_info is not None:
-            # Rescue the successfully-combined files into a partial PDF, then
-            # report the failure so the caller knows it did not fully succeed.
+            # Stop mode: rescue the combined files into a partial PDF and write a
+            # manifest of their names so a later run can resume and de-duplicate.
             progress(
                 f"Saving the first {appended} successful file(s) to {partial_filename}..."
             )
             with open(partial_tmp, "wb") as partial_file:
                 writer.write(partial_file)
             os.replace(partial_tmp, partial_path)
+            try:
+                with open(manifest_path, "w", encoding="utf-8") as manifest_file:
+                    manifest_file.write(
+                        "\n".join(os.path.basename(p) for p in appended_paths)
+                    )
+            except OSError:
+                pass
             idx, name, err = failed_info
             raise RuntimeError(
                 f"Combine stopped at file {idx}/{len(pdf_paths)} ({name}): {err}. "
@@ -109,7 +132,13 @@ def combine_pdfs(
             writer.write(output_file)
 
         os.replace(temp_path, output_path)
-        progress("Combine completed successfully.")
+        if skipped_files:
+            progress(
+                f"Combine completed with {len(skipped_files)} file(s) skipped: "
+                + ", ".join(skipped_files)
+            )
+        else:
+            progress("Combine completed successfully.")
 
         if create_toc:
             toc_pages = add_toc_from_bookmarks(output_path, on_progress=on_progress)
@@ -125,9 +154,10 @@ def combine_pdfs(
     return CombineResult(
         folder_path=folder_path,
         output_path=output_path,
-        input_files=pdf_paths,
+        input_files=appended_paths,
         total_pages=total_pages,
         toc_pages=toc_pages,
+        skipped_files=skipped_files,
     )
 
 

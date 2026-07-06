@@ -25,7 +25,8 @@ For how to use it, see [README.md](README.md).
    - and adds a **clickable table-of-contents page** at the front.
 
 **Options:** include subfolders, overwrite existing PDFs, turn the
-table-of-contents page on/off, and **split into separate T/F/L files** (below).
+table-of-contents page on/off, **split into separate T/F/L files**, and choose
+**skip-vs-stop on a bad file** (both below).
 
 **Result:** in the same folder you get one PDF per report, a `TOC.xlsx`, and
 the final `combined_pdf.pdf` (or the separate `combined_table/figure/listing.pdf`
@@ -92,17 +93,29 @@ shouldn't happen.)
 
 ## If the combine fails partway
 
-If one of the PDFs can't be combined (for example a damaged or encrypted file),
-the tool **stops at that file and keeps the ones that already worked** — they're
-saved to `combined_pdf_partial.pdf`. The log shows exactly **which file (e.g.
-"file 10 of 25")** stopped it. Your individual PDFs and `TOC.xlsx` are untouched.
+If a PDF can't be combined (for example a damaged or encrypted file), you choose
+what happens with the checkbox **"On error, skip the bad file and finish
+(else stop and keep a partial)"**:
 
-To finish the job, click **Combine Existing PDFs + Add Bookmarks** and simply
-**un-check the problem file** in the selection window to skip it — no
-re-conversion needed.
+**Skip (default, most convenient):** the tool **skips the bad file and keeps
+combining the rest**, so one run gives you a complete `combined_pdf.pdf` (missing
+only the bad file). The log and a popup list which files were skipped.
+
+**Stop:** the tool **stops at the bad file and keeps the ones that already
+worked**, saving them to `combined_pdf_partial.pdf`. The log shows exactly which
+file (e.g. "file 10 of 25") stopped it. Your individual PDFs and `TOC.xlsx` stay
+intact.
+
+**Resuming after Stop (automatic de-dup):** later click **Combine Existing PDFs +
+Add Bookmarks** on that folder. The tool notices the leftover partial and offers
+to **resume** it: the files already inside the partial are **auto-unchecked and
+marked "(already combined)"**, so you don't have to hunt for them. It then
+appends the rest onto the partial to produce one complete file, and cleans up the
+partial afterwards.
 
 (Note: if the combine fails only because the whole set is too large to write at
-once, the rescue file can't be produced — that case needs a different fix.)
+once, neither the skip nor the partial rescue can help — that case needs a
+different fix.)
 
 ---
 

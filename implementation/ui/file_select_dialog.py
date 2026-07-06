@@ -18,8 +18,15 @@ from tkinter import messagebox, ttk
 
 
 class FileSelectDialog:
-    def __init__(self, parent: tk.Misc, title: str, paths: list[str]) -> None:
+    def __init__(
+        self,
+        parent: tk.Misc,
+        title: str,
+        paths: list[str],
+        unchecked_paths: set[str] | None = None,
+    ) -> None:
         self._paths: list[str] = list(paths)
+        self._unchecked: set[str] = set(unchecked_paths or ())
         self._vars: list[tk.BooleanVar] = []
 
         self.confirmed: bool = False
@@ -90,11 +97,15 @@ class FileSelectDialog:
         self.top.protocol("WM_DELETE_WINDOW", self._on_cancel)
 
         for path in self._paths:
-            var = tk.BooleanVar(value=True)
+            already = path in self._unchecked
+            var = tk.BooleanVar(value=not already)
             self._vars.append(var)
+            label = os.path.basename(path)
+            if already:
+                label += "   (already combined)"
             ttk.Checkbutton(
                 inner,
-                text=os.path.basename(path),
+                text=label,
                 variable=var,
                 command=self._update_count,
             ).pack(anchor=tk.W, padx=6, pady=1)

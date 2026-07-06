@@ -120,6 +120,8 @@ class Phase1Result:
     overwrite_output: bool = False
     create_toc: bool = True
     split_by_tfl: bool = False
+    skip_bad_files: bool = False
+    base_pdf: str = ""
     output_filename: str = DEFAULT_OUTPUT_FILENAME
     rtf_total: int = 0
     rtf_converted: int = 0
@@ -135,6 +137,7 @@ class CombineResult:
     input_files: list[str] = field(default_factory=list)
     total_pages: int = 0
     toc_pages: int = 0
+    skipped_files: list[str] = field(default_factory=list)
 
     @property
     def total_files(self) -> int:
@@ -164,4 +167,5 @@ class WorkflowResult:
     combined_files: int = 0
     total_pages: int = 0
     toc_pages: int = 0
+    skipped_files: list[str] = field(default_factory=list)
     file_results: list[FileResult] = field(default_factory=list)

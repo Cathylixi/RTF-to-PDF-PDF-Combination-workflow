@@ -12,6 +12,7 @@ from core.rtf_scanner import scan_rtf_files
 from core.workflow_runner import (
     add_external_pdfs,
     build_pdf_phase1,
+    find_partial_resume,
     run_combine_phase,
     run_rtf_conversion_phase,
 )
@@ -36,6 +37,7 @@ class MainWindow:
         self.overwrite_pdfs_var = tk.BooleanVar(value=True)
         self.create_toc_var = tk.BooleanVar(value=True)
         self.split_tfl_var = tk.BooleanVar(value=False)
+        self.skip_bad_var = tk.BooleanVar(value=True)
         self.status_var = tk.StringVar(value="Ready")
 
         self._message_queue: "queue.Queue[tuple[str, Any]]" = queue.Queue()
@@ -119,6 +121,13 @@ class MainWindow:
             variable=self.split_tfl_var,
         )
         self.split_tfl_checkbox.pack(side="left", padx=6)
+
+        self.skip_bad_checkbox = ttk.Checkbutton(
+            options_row,
+            text="On error, skip the bad file and finish (else stop and keep a partial)",
+            variable=self.skip_bad_var,
+        )
+        self.skip_bad_checkbox.pack(side="left", padx=6)
 
         button_row = ttk.Frame(action_frame)
         button_row.pack(fill="x", padx=6, pady=6)
@@ -234,10 +243,15 @@ class MainWindow:
         self._overwrite_output = overwrite_output
         self._start_phase1(selected)
 
-    def _select_files(self, title: str, paths: list[str]) -> Optional[list[str]]:
+    def _select_files(
+        self,
+        title: str,
+        paths: list[str],
+        unchecked_paths: set[str] | None = None,
+    ) -> Optional[list[str]]:
         """Show the checklist dialog; return the chosen paths, or None if the
         user cancelled or selected nothing."""
-        dialog = FileSelectDialog(self.root, title, paths)
+        dialog = FileSelectDialog(self.root, title, paths, unchecked_paths=unchecked_paths)
         self.root.wait_window(dialog.top)
         if not dialog.confirmed or not dialog.selected_paths:
             return None
@@ -259,6 +273,7 @@ class MainWindow:
         overwrite_pdfs = self.overwrite_pdfs_var.get()
         create_toc = self.create_toc_var.get()
         split_by_tfl = self.split_tfl_var.get()
+        skip_bad_files = self.skip_bad_var.get()
         overwrite_output = self._overwrite_output
 
         def worker() -> None:
@@ -270,6 +285,7 @@ class MainWindow:
                     overwrite_output=overwrite_output,
                     create_toc=create_toc,
                     split_by_tfl=split_by_tfl,
+                    skip_bad_files=skip_bad_files,
                     rtf_files=rtf_files,
                     on_progress=self._enqueue_log,
                 )
@@ -357,17 +373,43 @@ class MainWindow:
             messagebox.showwarning("Notice", "No PDF files found in this folder.")
             return
 
+        # Resume: if a previous stopped run left a partial + manifest, offer to
+        # continue it and auto-uncheck the files already folded into the partial.
+        base_pdf = ""
+        unchecked: set[str] = set()
+        resume = find_partial_resume(folder_path, DEFAULT_OUTPUT_FILENAME)
+        if resume is not None:
+            partial_path, already_names = resume
+            if messagebox.askyesno(
+                "Resume Previous Combine",
+                f"Found an unfinished '{os.path.basename(partial_path)}' from a "
+                "previous run.\n\n"
+                "Resume it? The files already combined into it will be "
+                "un-checked automatically, and the rest will be appended to form "
+                "one complete PDF.",
+            ):
+                base_pdf = partial_path
+                unchecked = {
+                    pdf.path for pdf in pdf_files
+                    if os.path.basename(pdf.path) in already_names
+                }
+                overwrite_output = True  # the complete output replaces any prior one
+
         selected = self._select_files(
-            "Select PDF files to combine", [pdf.path for pdf in pdf_files]
+            "Select PDF files to combine",
+            [pdf.path for pdf in pdf_files],
+            unchecked_paths=unchecked,
         )
         if selected is None:
             self._log("[INFO] File selection cancelled. Workflow aborted.")
             return
 
         self._overwrite_output = overwrite_output
-        self._start_pdf_only_phase1(excel_path, set(selected))
+        self._start_pdf_only_phase1(excel_path, set(selected), base_pdf)
 
-    def _start_pdf_only_phase1(self, excel_path: str, selected_pdf_paths: set) -> None:
+    def _start_pdf_only_phase1(
+        self, excel_path: str, selected_pdf_paths: set, base_pdf: str = ""
+    ) -> None:
         if self._worker and self._worker.is_alive():
             messagebox.showinfo(
                 "Notice", "A task is already running. Please wait for it to finish."
@@ -381,6 +423,7 @@ class MainWindow:
         folder_path = self.folder_path_var.get().strip()
         create_toc = self.create_toc_var.get()
         split_by_tfl = self.split_tfl_var.get()
+        skip_bad_files = self.skip_bad_var.get()
         overwrite_output = self._overwrite_output
 
         def worker() -> None:
@@ -391,6 +434,8 @@ class MainWindow:
                     overwrite_output=overwrite_output,
                     create_toc=create_toc,
                     split_by_tfl=split_by_tfl,
+                    skip_bad_files=skip_bad_files,
+                    base_pdf=base_pdf,
                     selected_pdf_paths=selected_pdf_paths,
                     on_progress=self._enqueue_log,
                 )
@@ -422,6 +467,12 @@ class MainWindow:
                         self._enqueue_log(f"  - {path}")
                 elif result.output_path:
                     self._enqueue_log(f"Output file: {result.output_path}")
+                if result.skipped_files:
+                    self._enqueue_log(
+                        f"[WARNING] {len(result.skipped_files)} file(s) were skipped: "
+                        + ", ".join(result.skipped_files)
+                    )
+                    self._enqueue("skipped", list(result.skipped_files))
             except Exception as exc:
                 logger.exception("Phase 2 worker failed")
                 self._enqueue_log(f"[ERROR] {exc}")
@@ -509,6 +560,12 @@ class MainWindow:
                     self._log(str(payload))
                 elif kind == "phase1_done":
                     self._handle_phase1_done(payload)
+                elif kind == "skipped":
+                    messagebox.showwarning(
+                        "Files Skipped",
+                        "These file(s) could not be combined and were skipped:\n\n"
+                        + "\n".join(payload),
+                    )
                 elif kind == "done":
                     self._set_busy(False)
         except queue.Empty:
@@ -535,6 +592,7 @@ class MainWindow:
         self.overwrite_pdfs_checkbox.configure(state=state)
         self.create_toc_checkbox.configure(state=state)
         self.split_tfl_checkbox.configure(state=state)
+        self.skip_bad_checkbox.configure(state=state)
         self.run_btn.configure(state=state)
         self.run_pdf_only_btn.configure(state=state)
         self.status_var.set("Working..." if busy else "Ready")
@@ -549,7 +607,7 @@ def _summary_line(result: WorkflowResult) -> str:
         f"bookmark_failures={result.bookmark_failures} "
         f"missing_pdfs={result.missing_pdfs} unmatched_pdfs={result.unmatched_pdfs} "
         f"combined_files={result.combined_files} total_pages={result.total_pages} "
-        f"toc_pages={result.toc_pages}"
+        f"toc_pages={result.toc_pages} skipped={len(result.skipped_files)}"
     )
 
 
