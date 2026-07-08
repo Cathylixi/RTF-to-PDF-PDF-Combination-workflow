@@ -9,6 +9,7 @@ from typing import Any, Optional
 
 from core.pdf_scanner import scan_pdf_folder
 from core.rtf_scanner import scan_rtf_files
+from core.toc_excel_writer import write_toc_excel
 from core.workflow_runner import (
     add_external_pdfs,
     build_pdf_phase1,
@@ -448,7 +449,12 @@ class MainWindow:
         self._worker = threading.Thread(target=worker, daemon=True)
         self._worker.start()
 
-    def _start_phase2(self, phase1: Phase1Result, ordered_results: list) -> None:
+    def _start_phase2(
+        self,
+        phase1: Phase1Result,
+        ordered_results: list,
+        reuse_existing_toc: bool = False,
+    ) -> None:
         self._log("[Phase 2/2] Writing TOC.xlsx, bookmarks, and combined PDF...")
 
         def worker() -> None:
@@ -456,6 +462,7 @@ class MainWindow:
                 result = run_combine_phase(
                     phase1,
                     ordered_results,
+                    reuse_existing_toc=reuse_existing_toc,
                     on_progress=self._enqueue_log,
                 )
                 self._enqueue_log(_summary_line(result))
@@ -507,8 +514,45 @@ class MainWindow:
             self._enqueue("done", None)
             return
 
+        if not self._review_titles(phase1, dialog.ordered_results):
+            self._log("[INFO] Title review cancelled by user. Workflow aborted.")
+            self._enqueue("done", None)
+            return
+
         self.status_var.set("Working...")
-        self._start_phase2(phase1, dialog.ordered_results)
+        self._start_phase2(phase1, dialog.ordered_results, reuse_existing_toc=True)
+
+    def _review_titles(self, phase1: Phase1Result, ordered_results: list) -> bool:
+        """Pause before combining: write TOC.xlsx, open it so the user can fix
+        any missing/wrong titles, and wait for confirmation. Returns True to
+        continue combining, False if the user cancelled.
+
+        The combine step then reuses this edited TOC.xlsx, so the titles the user
+        types here flow straight into the bookmarks and clickable TOC page.
+        """
+        self.status_var.set("Waiting for title review...")
+        try:
+            toc_path = write_toc_excel(phase1.folder_path, ordered_results)
+        except Exception as exc:
+            messagebox.showerror("Error", f"Failed to write TOC.xlsx:\n{exc}")
+            return False
+
+        self._log(f"[Phase 1/2] TOC.xlsx written for review: {toc_path}")
+        try:
+            os.startfile(toc_path)  # Windows: open in the default app (Excel)
+        except Exception as exc:
+            self._log(f"[WARNING] Could not open Excel automatically ({exc}).")
+            self._log(f"[INFO] Please open and edit it manually: {toc_path}")
+
+        return messagebox.askokcancel(
+            "Review / Edit Titles",
+            "TOC.xlsx has been opened in Excel.\n\n"
+            "Check the FINAL_TITLE column and fill in or fix any titles that are "
+            "missing or wrong (some may be blank if they couldn't be read from "
+            "the report header).\n\n"
+            "Then SAVE the file (Ctrl+S) - you can leave Excel open.\n\n"
+            "Click OK to combine using the saved titles, or Cancel to abort.",
+        )
 
     def _add_existing_pdfs(self, phase1: Phase1Result) -> None:
         """Optional step between conversion and combine: let the user pull in

@@ -49,16 +49,23 @@ tool then runs the pipeline:
    `FILENAME` is the base name of the file (no extension), for example
    `t-14-01-01`. `FINAL_TITLE` is the concatenated `Table / Figure / Listing`
    title from the Word page header (or the file name, for added PDFs).
-7. Read the freshly generated `TOC.xlsx` and match each row to a PDF.
+7. **Pause for title review.** `TOC.xlsx` is opened in Excel and the workflow
+   waits. Fix any missing or wrong titles in the `FINAL_TITLE` column (some may
+   be blank when the header couldn't be read), **save**, and click `OK`. The
+   combine step then **reuses this edited `TOC.xlsx`** (it is not overwritten),
+   so your titles flow into the bookmarks and the clickable TOC. Only titles are
+   edited here — the combine order stays as set in step 5. Click `Cancel` to
+   abort.
+8. Read the (edited) `TOC.xlsx` and match each row to a PDF.
    `TOC.xlsx` is authoritative: **every row must resolve to a PDF in the folder**.
    If any listed file is missing, the run **stops with an error** naming the
    missing files (no partial output is produced) rather than silently skipping
    them. PDFs in the folder that are not listed in `TOC.xlsx` are left out.
-8. Write one top-level bookmark into each matched PDF using `FINAL_TITLE`.
-9. Combine the matched PDFs in the user-defined order, preserving each PDF's
-   bookmarks, and optionally insert a clickable Table of Contents page. The
-   result is either a single `combined_pdf.pdf` or, if **Split into separate
-   T/F/L files** is checked, one `combined_<category>.pdf` per category.
+9. Write one top-level bookmark into each matched PDF using `FINAL_TITLE`.
+10. Combine the matched PDFs in the user-defined order, preserving each PDF's
+    bookmarks, and optionally insert a clickable Table of Contents page. The
+    result is either a single `combined_pdf.pdf` or, if **Split into separate
+    T/F/L files** is checked, one `combined_<category>.pdf` per category.
 
 ### B. Combine Existing PDFs + Add Bookmarks (skip conversion)
 
@@ -70,8 +77,10 @@ not want to re-run the Word conversion. Microsoft Word is not used at all.
    leave the **Title Excel** box blank to auto-use the folder's `TOC.xlsx`, or
    click **Browse Excel...** to choose one.
 3. Pick which PDFs to include from the same checklist as above.
-4. Adjust the combine order, then bookmark, combine, and (optionally) build the
-   clickable TOC — with the same single-file / split-by-T/F/L choice as above.
+4. Adjust the combine order, then **review/edit titles** in the `TOC.xlsx` that
+   pops up in Excel (same pause as the RTF workflow, step 7 above), then
+   bookmark, combine, and (optionally) build the clickable TOC — with the same
+   single-file / split-by-T/F/L choice as above.
 
 ### Combine failure handling
 

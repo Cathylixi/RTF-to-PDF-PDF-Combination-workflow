@@ -18,9 +18,14 @@ For how to use it, see [README.md](README.md).
    combine together with the converted ones — see below. You can skip this.
 5. A window pops up so you can **arrange the order** — by group
    (Table / Figure / Listing / Other) and by individual file.
-6. The tool then:
-   - saves a **`TOC.xlsx`** list (file name + title),
-   - adds a **bookmark** to each PDF,
+6. **It pauses and opens `TOC.xlsx` in Excel so you can review and fix the
+   titles.** Some titles can't always be read from the report header (they come
+   up blank or wrong), so this is your chance to type them in. Fix the
+   `FINAL_TITLE` column, **save (Ctrl+S)**, then click **OK** to continue. The
+   titles you save here are the ones used in the bookmarks and the table of
+   contents. (Just edit titles — the order is the one you set in step 5.)
+7. The tool then:
+   - adds a **bookmark** to each PDF (using your reviewed titles),
    - **combines** them into one `combined_pdf.pdf`,
    - and adds a **clickable table-of-contents page** at the front.
 
@@ -148,29 +153,31 @@ driven by `TOC.xlsx`, not by "whatever PDFs happen to be in the folder".
 
 At the end of Stage 1 you just have ordinary PDFs — **no bookmarks yet**.
 
-### (In between) — Order the files
+### (In between) — Order the files, then review titles
 
-A dialog lets you group the files (Table / Figure / Listing / Other) and set the
-order. This order is what everything downstream follows.
+1. A dialog lets you group the files (Table / Figure / Listing / Other) and set
+   the order. This order is what everything downstream follows.
+2. The tool **writes `TOC.xlsx` and opens it in Excel, then pauses.** You fix any
+   missing/wrong titles in the `FINAL_TITLE` column, **save**, and click **OK**.
+   (You only edit titles here — the order is the one you just set.)
 
-### Stage 2 — Bookmark and combine (6 sub-steps)
+### Stage 2 — Bookmark and combine (5 sub-steps)
 
-1. **Write `TOC.xlsx`** — a two-column list (file name + title) in the order you
-   just chose.
-2. **Read `TOC.xlsx`** back in.
-3. **Collect the PDFs** in that order.
-4. **Match** each `TOC.xlsx` row to a real PDF file in the folder.
-5. **Write a bookmark into each matched PDF.** Each individual PDF is rewritten so
+1. **Read the (edited) `TOC.xlsx`** back in — using the titles you just saved.
+2. **Collect the PDFs** in the chosen order.
+3. **Match** each `TOC.xlsx` row to a real PDF file in the folder.
+4. **Write a bookmark into each matched PDF.** Each individual PDF is rewritten so
    it permanently carries **one top-level bookmark** (its title, pointing at its
    first page) — you can open any single PDF on its own and still see it.
-6. **Combine** the matched PDFs (keeping every PDF's bookmark) and add the
+5. **Combine** the matched PDFs (keeping every PDF's bookmark) and add the
    **clickable table-of-contents page** at the front, built from those bookmarks.
 
 ### Two things both called "TOC" — don't mix them up
 
-- **`TOC.xlsx`** — the title spreadsheet, written first (Stage 2, step 1).
+- **`TOC.xlsx`** — the title spreadsheet, written before the pause so you can
+  edit it.
 - **The clickable TOC page** — the front page of the combined PDF, drawn last
-  (Stage 2, step 6) from the bookmarks.
+  from the bookmarks.
 
 ### What actually gets combined
 

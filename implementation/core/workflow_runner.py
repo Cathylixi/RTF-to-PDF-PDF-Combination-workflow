@@ -30,7 +30,7 @@ from core.sorter import (
     flatten_grouped_results,
     group_results_by_category,
 )
-from core.toc_excel_writer import write_toc_excel
+from core.toc_excel_writer import DEFAULT_TOC_FILENAME, write_toc_excel
 from core.word_converter import convert_rtf_files
 from utils.models import (
     DEFAULT_OUTPUT_FILENAME,
@@ -340,10 +340,16 @@ def build_pdf_phase1(
 def run_combine_phase(
     phase1: Phase1Result,
     ordered_results: list[ConversionResult],
+    reuse_existing_toc: bool = False,
     on_progress: ProgressCallback | None = None,
 ) -> WorkflowResult:
     """Phase 2: take the user-ordered ConversionResult list, write TOC.xlsx,
-    apply bookmarks, and combine the PDFs."""
+    apply bookmarks, and combine the PDFs.
+
+    When ``reuse_existing_toc`` is True and a ``TOC.xlsx`` already exists in the
+    folder (the GUI wrote it and paused so the user could hand-edit titles), the
+    write step is skipped and the edited file is read as-is. Titles for the
+    bookmarks and clickable TOC then come from the user's edits."""
 
     def progress(message: str) -> None:
         if on_progress:
@@ -361,11 +367,18 @@ def run_combine_phase(
     result.rtf_skipped = phase1.rtf_skipped
     result.rtf_failed = phase1.rtf_failed
 
-    progress("Step 1/6: Writing TOC.xlsx with user-defined order...")
-    toc_path = write_toc_excel(folder_path, ordered_results)
+    existing_toc = os.path.join(folder_path, DEFAULT_TOC_FILENAME)
+    if reuse_existing_toc and os.path.isfile(existing_toc):
+        # The GUI already wrote TOC.xlsx and let the user hand-edit the titles;
+        # reuse it as-is instead of overwriting their edits.
+        toc_path = existing_toc
+        progress("Step 1/6: Using edited TOC.xlsx (titles from your review)...")
+    else:
+        progress("Step 1/6: Writing TOC.xlsx with user-defined order...")
+        toc_path = write_toc_excel(folder_path, ordered_results)
+        progress(f"TOC Excel written: {toc_path}")
     result.toc_excel_path = toc_path
     result.excel_path = toc_path
-    progress(f"TOC Excel written: {toc_path}")
 
     progress("Step 2/6: Reading generated TOC.xlsx...")
     excel_result = read_excel_mapping(toc_path)
