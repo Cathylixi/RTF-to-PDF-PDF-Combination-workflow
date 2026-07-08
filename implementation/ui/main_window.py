@@ -455,6 +455,12 @@ class MainWindow:
         ordered_results: list,
         reuse_existing_toc: bool = False,
     ) -> None:
+        """Kick off phase 2 (bookmark + combine) on a background worker thread.
+
+        ``reuse_existing_toc=True`` means the title-review pause already wrote and
+        opened TOC.xlsx for the user, so run_combine_phase should read that edited
+        file instead of regenerating it (which would discard the user's titles).
+        """
         self._log("[Phase 2/2] Writing TOC.xlsx, bookmarks, and combined PDF...")
 
         def worker() -> None:
@@ -496,13 +502,25 @@ class MainWindow:
         self._worker.start()
 
     def _handle_phase1_done(self, phase1: Phase1Result) -> None:
+        """Runs on the GUI thread once phase 1 (conversion or PDF scan) finishes.
+
+        This method drives the interactive "between phases" steps in order, each
+        of which can abort the whole workflow:
+          1. Optionally pull in existing PDFs from other folders.
+          2. Sort dialog - let the user set the combine order.
+          3. Title review - pause and let the user fix titles in Excel.
+        Only if all of them are confirmed do we kick off phase 2 (the combine).
+        Shared by both entry points (RTF workflow and Combine Existing PDFs).
+        """
         self._log(
             f"[Phase 1/2] complete: rtf_total={phase1.rtf_total} "
             f"converted={phase1.rtf_converted} skipped={phase1.rtf_skipped} "
             f"failed={phase1.rtf_failed}."
         )
+        # Step 1: optional "add existing PDFs from another folder" prompt.
         self._add_existing_pdfs(phase1)
 
+        # Step 2: combine-order dialog. Cancelling here aborts the workflow.
         self._log("[Phase 1/2] Opening combine-order dialog...")
         self.status_var.set("Waiting for combine order...")
 
@@ -514,29 +532,53 @@ class MainWindow:
             self._enqueue("done", None)
             return
 
+        # Step 3: title-review pause. Opens TOC.xlsx for hand-editing; cancelling
+        # here also aborts. On confirm, phase 2 is told to reuse the edited file.
         if not self._review_titles(phase1, dialog.ordered_results):
             self._log("[INFO] Title review cancelled by user. Workflow aborted.")
             self._enqueue("done", None)
             return
 
+        # All interactive steps confirmed -> start the combine, reusing the
+        # TOC.xlsx the user just reviewed so their titles are not overwritten.
         self.status_var.set("Working...")
         self._start_phase2(phase1, dialog.ordered_results, reuse_existing_toc=True)
 
     def _review_titles(self, phase1: Phase1Result, ordered_results: list) -> bool:
-        """Pause before combining: write TOC.xlsx, open it so the user can fix
-        any missing/wrong titles, and wait for confirmation. Returns True to
-        continue combining, False if the user cancelled.
+        """Title-review pause between the sort dialog and the combine.
 
-        The combine step then reuses this edited TOC.xlsx, so the titles the user
-        types here flow straight into the bookmarks and clickable TOC page.
+        Why this exists: titles are read from the Word/RTF page header, but that
+        extraction sometimes fails (blank or wrong FINAL_TITLE). This step gives
+        the user a chance to fix them by hand before anything is combined.
+
+        How it works:
+          1. Write TOC.xlsx now (on the GUI thread) from the ordered results.
+          2. Open it in Excel so the user can edit the FINAL_TITLE column.
+          3. Block on an OK/Cancel dialog until the user has saved their edits.
+        Because phase 2 is later told to REUSE this same TOC.xlsx (rather than
+        regenerate it), the titles saved here flow straight into the per-PDF
+        bookmarks and the clickable TOC page.
+
+        Note: only titles are meant to be edited here - the combine order is
+        already fixed by the sort dialog, and editing the FILENAME column would
+        break matching (that file would then be reported as missing).
+
+        Returns True to proceed with the combine, False if the user cancelled
+        (or TOC.xlsx could not be written).
         """
         self.status_var.set("Waiting for title review...")
+
+        # 1. Write TOC.xlsx up front so the user has a file to edit. If this
+        #    fails there is nothing to review, so abort.
         try:
             toc_path = write_toc_excel(phase1.folder_path, ordered_results)
         except Exception as exc:
             messagebox.showerror("Error", f"Failed to write TOC.xlsx:\n{exc}")
             return False
 
+        # 2. Open the file in the OS default app (Excel on Windows). If it can't
+        #    be opened automatically we don't fail - we just tell the user where
+        #    the file is so they can open it by hand.
         self._log(f"[Phase 1/2] TOC.xlsx written for review: {toc_path}")
         try:
             os.startfile(toc_path)  # Windows: open in the default app (Excel)
@@ -544,6 +586,9 @@ class MainWindow:
             self._log(f"[WARNING] Could not open Excel automatically ({exc}).")
             self._log(f"[INFO] Please open and edit it manually: {toc_path}")
 
+        # 3. Block until the user confirms. They must SAVE in Excel before
+        #    clicking OK, since phase 2 re-reads the file from disk (it reads
+        #    read-only, so leaving Excel open is fine). OK -> True, Cancel -> False.
         return messagebox.askokcancel(
             "Review / Edit Titles",
             "TOC.xlsx has been opened in Excel.\n\n"

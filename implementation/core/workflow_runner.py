@@ -367,10 +367,19 @@ def run_combine_phase(
     result.rtf_skipped = phase1.rtf_skipped
     result.rtf_failed = phase1.rtf_failed
 
+    # --- Step 1/6: obtain the TOC.xlsx that drives titles and matching ---------
+    # Two ways to get here:
+    #   (a) reuse_existing_toc=True  -> the GUI already wrote TOC.xlsx before this
+    #       phase and paused so the user could hand-edit titles that couldn't be
+    #       read from the report header. We must NOT overwrite those edits, so we
+    #       read the existing file as-is. The user's titles then flow through into
+    #       the bookmarks (step 5) and the clickable TOC page (step 6).
+    #   (b) otherwise -> generate TOC.xlsx fresh from the ordered results (the
+    #       original behavior, used when no title-review pause happened).
+    # The `os.path.isfile` guard makes (a) fall back to (b) if the file is gone
+    # (e.g. the user deleted it after the pause) so the run never crashes here.
     existing_toc = os.path.join(folder_path, DEFAULT_TOC_FILENAME)
     if reuse_existing_toc and os.path.isfile(existing_toc):
-        # The GUI already wrote TOC.xlsx and let the user hand-edit the titles;
-        # reuse it as-is instead of overwriting their edits.
         toc_path = existing_toc
         progress("Step 1/6: Using edited TOC.xlsx (titles from your review)...")
     else:
