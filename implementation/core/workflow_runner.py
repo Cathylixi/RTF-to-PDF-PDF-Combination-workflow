@@ -108,13 +108,22 @@ def run_sas_toc_workflow(
 
     if match_result.conflicts:
         progress("[WARNING] Conflicts detected: " + ", ".join(match_result.conflicts))
-    if match_result.missing_pdfs:
-        progress(
-            f"[WARNING] {len(match_result.missing_pdfs)} Excel row(s) did not match a PDF."
-        )
     if match_result.unmatched_pdfs:
         progress(
             f"[WARNING] {len(match_result.unmatched_pdfs)} PDF file(s) are not listed in Excel."
+        )
+
+    # The Excel mapping is authoritative: every file it names must have a PDF.
+    if match_result.missing_pdfs:
+        missing = ", ".join(match_result.missing_pdfs)
+        progress(
+            f"[ERROR] {len(match_result.missing_pdfs)} file(s) listed in the Excel "
+            f"have no PDF in the folder: {missing}"
+        )
+        raise FileNotFoundError(
+            f"{len(match_result.missing_pdfs)} file(s) listed in the Excel have no "
+            f"PDF in the folder: {missing}. Every listed file must have a matching "
+            "PDF. Add the missing PDF(s) or remove those rows, then retry."
         )
 
     progress("Step 4/5: Writing bookmarks into matched PDFs...")
@@ -398,13 +407,25 @@ def run_combine_phase(
 
     if match_result.conflicts:
         progress("[WARNING] Conflicts detected: " + ", ".join(match_result.conflicts))
-    if match_result.missing_pdfs:
-        progress(
-            f"[WARNING] {len(match_result.missing_pdfs)} Excel row(s) did not match a PDF."
-        )
     if match_result.unmatched_pdfs:
         progress(
             f"[WARNING] {len(match_result.unmatched_pdfs)} PDF file(s) are not listed in Excel."
+        )
+
+    # TOC.xlsx is the authoritative list: every file it names must have a PDF in
+    # the folder. If any is missing, stop with a clear error instead of silently
+    # combining a subset.
+    if match_result.missing_pdfs:
+        missing = ", ".join(match_result.missing_pdfs)
+        progress(
+            f"[ERROR] {len(match_result.missing_pdfs)} file(s) listed in TOC.xlsx "
+            f"have no PDF in the folder: {missing}"
+        )
+        raise FileNotFoundError(
+            f"{len(match_result.missing_pdfs)} file(s) listed in TOC.xlsx have no "
+            f"PDF in the folder: {missing}. Every file in TOC.xlsx must have a "
+            "matching PDF. Add the missing PDF(s) or remove those rows from "
+            "TOC.xlsx, then retry."
         )
 
     progress("Step 5/6: Writing bookmarks into matched PDFs...")

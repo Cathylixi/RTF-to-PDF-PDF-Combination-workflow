@@ -131,3 +131,61 @@ different fix.)
 
 - Works on Windows and needs Microsoft Word installed.
 - Everything runs on your computer — nothing is uploaded.
+
+---
+
+## How it works, step by step
+
+The full RTF workflow runs in two stages. **Bookmarks are not added during the
+PDF conversion — they are written in a separate step later**, and the combine is
+driven by `TOC.xlsx`, not by "whatever PDFs happen to be in the folder".
+
+### Stage 1 — Convert (and read titles)
+
+1. Scan / pick the `.rtf` files.
+2. Microsoft Word turns each selected RTF into a **plain PDF**.
+3. At the same time, each report's **title is read** from the Word page header.
+
+At the end of Stage 1 you just have ordinary PDFs — **no bookmarks yet**.
+
+### (In between) — Order the files
+
+A dialog lets you group the files (Table / Figure / Listing / Other) and set the
+order. This order is what everything downstream follows.
+
+### Stage 2 — Bookmark and combine (6 sub-steps)
+
+1. **Write `TOC.xlsx`** — a two-column list (file name + title) in the order you
+   just chose.
+2. **Read `TOC.xlsx`** back in.
+3. **Collect the PDFs** in that order.
+4. **Match** each `TOC.xlsx` row to a real PDF file in the folder.
+5. **Write a bookmark into each matched PDF.** Each individual PDF is rewritten so
+   it permanently carries **one top-level bookmark** (its title, pointing at its
+   first page) — you can open any single PDF on its own and still see it.
+6. **Combine** the matched PDFs (keeping every PDF's bookmark) and add the
+   **clickable table-of-contents page** at the front, built from those bookmarks.
+
+### Two things both called "TOC" — don't mix them up
+
+- **`TOC.xlsx`** — the title spreadsheet, written first (Stage 2, step 1).
+- **The clickable TOC page** — the front page of the combined PDF, drawn last
+  (Stage 2, step 6) from the bookmarks.
+
+### What actually gets combined
+
+`TOC.xlsx` is the **authoritative list** — it decides what gets combined, not the
+folder contents:
+
+- **Every file named in `TOC.xlsx` must be combined.** If a row in `TOC.xlsx`
+  names a PDF that **isn't in the folder, the run stops with an error** (it lists
+  the missing file names) instead of quietly leaving it out.
+- Files are combined **in the `TOC.xlsx` order**.
+- Extra PDFs sitting in the folder that are **not listed** in `TOC.xlsx` are **not**
+  merged (you'll see a `not listed in Excel` warning for them).
+
+**In one line:** convert + read titles → order → write `TOC.xlsx` → match files →
+stamp a bookmark on each PDF → combine + draw the TOC page.
+
+*(The "Combine Existing PDFs" mode skips Stage 1 entirely and starts at Stage 2,
+taking titles from the Excel you provide instead of from Word headers.)*

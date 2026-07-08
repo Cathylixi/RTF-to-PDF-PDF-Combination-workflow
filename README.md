@@ -50,6 +50,10 @@ tool then runs the pipeline:
    `t-14-01-01`. `FINAL_TITLE` is the concatenated `Table / Figure / Listing`
    title from the Word page header (or the file name, for added PDFs).
 7. Read the freshly generated `TOC.xlsx` and match each row to a PDF.
+   `TOC.xlsx` is authoritative: **every row must resolve to a PDF in the folder**.
+   If any listed file is missing, the run **stops with an error** naming the
+   missing files (no partial output is produced) rather than silently skipping
+   them. PDFs in the folder that are not listed in `TOC.xlsx` are left out.
 8. Write one top-level bookmark into each matched PDF using `FINAL_TITLE`.
 9. Combine the matched PDFs in the user-defined order, preserving each PDF's
    bookmarks, and optionally insert a clickable Table of Contents page. The
