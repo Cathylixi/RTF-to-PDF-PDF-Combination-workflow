@@ -22,6 +22,17 @@ def combine_pdfs(
     skip_bad_files: bool = False,
     on_progress: ProgressCallback | None = None,
 ) -> CombineResult:
+    """Combine the given PDFs into one file, optionally adding a clickable TOC.
+
+    Inputs come either from ``input_files`` (the GUI's chosen order, trusted
+    as-is) or from scanning the folder. Behavior on a PDF that can't be read:
+      - ``skip_bad_files=True``  -> skip it, keep going, list it in
+        ``skipped_files``; only error if EVERY file fails.
+      - ``skip_bad_files=False`` -> stop at that file, rescue the ones already
+        appended into a ``_partial`` PDF plus a manifest, then raise.
+    The final file is written atomically (temp file + ``os.replace``) so a crash
+    never leaves a half-written output in place.
+    """
     def progress(message: str) -> None:
         if on_progress:
             on_progress(message)
@@ -44,6 +55,9 @@ def combine_pdfs(
     partial_path = os.path.join(folder_path, partial_filename)
     manifest_path = os.path.join(folder_path, f"{root}_partial.filelist.txt")
 
+    # Hidden temp files we write to before atomically swapping into place.
+    # Remove any left over from a previously interrupted run so they can't be
+    # mistaken for good output or block this write.
     temp_path = os.path.join(folder_path, f".{output_filename}.tmp.pdf")
     partial_tmp = os.path.join(folder_path, f".{partial_filename}.tmp.pdf")
     for stale in (temp_path, partial_tmp):
@@ -127,6 +141,8 @@ def combine_pdfs(
                 f"The first {appended} file(s) were saved to {partial_filename}."
             )
 
+        # Atomic write: fully write the temp file first, then swap it into the
+        # real output path in one step so readers never see a partial file.
         progress(f"Writing output: {output_path}")
         with open(temp_path, "wb") as output_file:
             writer.write(output_file)

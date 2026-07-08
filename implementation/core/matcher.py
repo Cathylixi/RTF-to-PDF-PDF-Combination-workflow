@@ -7,6 +7,11 @@ logger = get_logger(__name__)
 
 
 def _to_pdf_name(excel_filename: str) -> str:
+    """Normalize an Excel FILENAME to a PDF file name.
+
+    Tolerates values written with or without a ``.pdf`` suffix so both
+    ``t-14-01`` and ``t-14-01.pdf`` match the file ``t-14-01.pdf``.
+    """
     name = excel_filename.strip()
     if name.lower().endswith(".pdf"):
         return name
@@ -14,6 +19,17 @@ def _to_pdf_name(excel_filename: str) -> str:
 
 
 def match(mapping: dict[str, str], pdf_files: list[PdfFileInfo]) -> MatchResult:
+    """Match an Excel FILENAME->TITLE mapping against the PDFs on disk.
+
+    Produces four buckets:
+      - ``matched``       - an Excel row that found its PDF (drives bookmarking
+        and the combine order).
+      - ``missing_pdfs``  - an Excel row whose PDF is NOT in the folder. The
+        caller treats this as a hard error (TOC.xlsx is authoritative).
+      - ``unmatched_pdfs``- a PDF present in the folder that no Excel row names;
+        simply left out of the combine.
+      - ``conflicts``     - duplicate names on either side (Excel or folder).
+    """
     result = MatchResult()
 
     expected_by_pdf_name: dict[str, str] = {}

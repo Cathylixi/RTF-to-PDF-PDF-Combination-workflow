@@ -22,7 +22,15 @@ def _partial_of(filename: str) -> str:
     return f"{root}_partial{ext}"
 
 
+# NOTE: this is intentionally a duplicate of rtf_scanner.natural_sort_key
+# (kept local to avoid a cross-module import); a future refactor could share it.
 def natural_sort_key(path_or_name: str) -> list[object]:
+    """Sort key that orders numbers by value, so t-2 comes before t-10.
+
+    Splits the name into digit / non-digit runs and compares digit runs as
+    ints, giving human-friendly ("natural") ordering instead of plain string
+    ordering (where "10" would sort before "2").
+    """
     name = os.path.basename(path_or_name).lower()
     parts = re.split(r"(\d+)", name)
     return [int(part) if part.isdigit() else part for part in parts]
@@ -32,6 +40,13 @@ def scan_pdf_folder(
     folder: str,
     output_filename: str = DEFAULT_OUTPUT_FILENAME,
 ) -> list[PdfFileInfo]:
+    """Return the combinable PDFs in ``folder`` (non-recursive), naturally sorted.
+
+    The tool's own generated outputs (combined_pdf.pdf, the split per-category
+    files, their ``_partial`` variants, and ``.tmp.pdf`` scratch files) are
+    excluded so they're never fed back into a later combine. Each PDF is probed
+    for page count / encryption, with any problem recorded on ``PdfFileInfo``.
+    """
     if not os.path.isdir(folder):
         raise FileNotFoundError(f"Folder does not exist: {folder}")
 

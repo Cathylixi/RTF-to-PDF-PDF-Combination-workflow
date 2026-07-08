@@ -116,12 +116,12 @@ class Phase1Result:
 
     folder_path: str
     recursive: bool = False
-    overwrite_pdfs: bool = True
-    overwrite_output: bool = False
-    create_toc: bool = True
-    split_by_tfl: bool = False
-    skip_bad_files: bool = False
-    base_pdf: str = ""
+    overwrite_pdfs: bool = True        # overwrite per-file PDFs during RTF conversion
+    overwrite_output: bool = False     # overwrite the final combined_pdf.pdf
+    create_toc: bool = True            # draw the clickable TOC page in the output
+    split_by_tfl: bool = False         # one file per T/F/L category instead of one combined
+    skip_bad_files: bool = False       # skip unreadable PDFs vs stop-and-keep-a-partial
+    base_pdf: str = ""                 # a "_partial" PDF to resume/build on top of (de-dup)
     output_filename: str = DEFAULT_OUTPUT_FILENAME
     rtf_total: int = 0
     rtf_converted: int = 0
@@ -137,7 +137,7 @@ class CombineResult:
     input_files: list[str] = field(default_factory=list)
     total_pages: int = 0
     toc_pages: int = 0
-    skipped_files: list[str] = field(default_factory=list)
+    skipped_files: list[str] = field(default_factory=list)  # bad files dropped in skip mode
 
     @property
     def total_files(self) -> int:
@@ -148,8 +148,8 @@ class CombineResult:
 class WorkflowResult:
     excel_path: str = ""
     folder_path: str = ""
-    output_path: str = ""
-    output_paths: list[str] = field(default_factory=list)
+    output_path: str = ""        # the single combined file (first one, if split)
+    output_paths: list[str] = field(default_factory=list)  # all outputs (split mode -> many)
     toc_excel_path: str = ""
     rtf_total: int = 0
     rtf_converted: int = 0
@@ -160,8 +160,8 @@ class WorkflowResult:
     matched: int = 0
     bookmarks_written: int = 0
     bookmark_failures: int = 0
-    missing_pdfs: int = 0
-    unmatched_pdfs: int = 0
+    missing_pdfs: int = 0        # TOC rows with no PDF in the folder (hard error upstream)
+    unmatched_pdfs: int = 0      # PDFs in the folder not listed in TOC (left out)
     conflicts: int = 0
     empty_titles: int = 0
     combined_files: int = 0

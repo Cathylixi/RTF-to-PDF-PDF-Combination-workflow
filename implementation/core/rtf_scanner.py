@@ -5,12 +5,23 @@ import re
 
 
 def natural_sort_key(path_or_name: str) -> list[object]:
+    """Sort key that orders numbers by value, so t-2 comes before t-10.
+
+    Splits the name into digit / non-digit runs and compares digit runs as
+    ints, giving human-friendly ("natural") ordering instead of plain string
+    ordering (where "10" would sort before "2").
+    """
     name = os.path.basename(path_or_name).lower()
     parts = re.split(r"(\d+)", name)
     return [int(part) if part.isdigit() else part for part in parts]
 
 
 def scan_rtf_files(folder_path: str, recursive: bool = False) -> list[str]:
+    """Return the .rtf files in a folder, naturally sorted.
+
+    ``recursive`` also walks subfolders. Word lock files (``~$*.rtf``) are
+    skipped.
+    """
     if not folder_path:
         raise ValueError("Please select an RTF folder first.")
     if not os.path.isdir(folder_path):

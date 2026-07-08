@@ -25,6 +25,14 @@ MINIMAL_CORE_XML = (
 
 
 def _rebuild_xlsx_with_clean_core(src_path: str) -> str:
+    """Work around openpyxl choking on a malformed ``docProps/core.xml``.
+
+    Some xlsx files (e.g. exported by certain tools) carry an invalid ISO date
+    in their core properties, which makes openpyxl raise a ValueError before it
+    ever reads the data. An .xlsx is just a zip, so we copy it to a temp file
+    verbatim EXCEPT for that one broken part, which we replace with a minimal
+    valid core.xml. Returns the temp path (the caller removes it afterwards).
+    """
     fd, tmp_path = tempfile.mkstemp(suffix=".xlsx", prefix="toc_sanitized_")
     os.close(fd)
     try:
@@ -47,10 +55,17 @@ def _rebuild_xlsx_with_clean_core(src_path: str) -> str:
 
 
 def _safe_load_workbook(excel_path: str):
+    """Load a workbook, retrying via a sanitized copy only for the known
+    malformed-core-properties failure. Any other error is re-raised as-is.
+
+    Returns (workbook, sanitized_tmp_path_or_None); the caller deletes the temp
+    file when it is not None.
+    """
     try:
         return load_workbook(excel_path, data_only=True, read_only=True), None
     except ValueError as exc:
         msg = str(exc)
+        # Only handle the specific "bad core.xml date" case; rebuild and retry.
         if "could not read properties" in msg or "ISO datetime" in msg:
             logger.warning("Workbook has malformed core properties, rebuilding: %s", msg)
             tmp_path = _rebuild_xlsx_with_clean_core(excel_path)
@@ -66,6 +81,12 @@ def _normalize_header(value) -> str:
 
 
 def _locate_header_row(ws) -> tuple[Optional[int], dict[str, int]]:
+    """Find the row that holds both required column headers.
+
+    Scans only the first 10 rows so a title/blank row above the real header
+    doesn't break parsing. Returns (row_index, {COLUMN_NAME: col_index}) or
+    (None, {}) if a row containing all REQUIRED_COLUMNS is never found.
+    """
     max_scan = min(10, ws.max_row or 0)
     for row_idx in range(1, max_scan + 1):
         header_map: dict[str, int] = {}
@@ -116,6 +137,12 @@ def read_excel_mapping(excel_path: str) -> ExcelMappingResult:
             filename = _cell_text(row[filename_col - 1]) if len(row) >= filename_col else ""
             title = _cell_text(row[title_col - 1]) if len(row) >= title_col else ""
 
+            # Row triage:
+            #   - both cells blank     -> spacer row, ignore entirely.
+            #   - exactly one blank    -> incomplete; record as empty_title_rows
+            #     (surfaced as a warning) but keep it OUT of the mapping.
+            #   - duplicate FILENAME   -> keep the first, record the dupe.
+            #   - both present, unique -> the usable FILENAME -> TITLE mapping.
             if not filename and not title:
                 continue
 

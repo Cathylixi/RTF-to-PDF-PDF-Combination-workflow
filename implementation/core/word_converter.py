@@ -21,6 +21,7 @@ logger = get_logger(__name__)
 
 ProgressCallback = Callable[[str], None]
 
+# These mirror Word's built-in enum values; win32com passes them as plain ints.
 WD_EXPORT_FORMAT_PDF = 17
 WD_EXPORT_OPTIMIZE_FOR_PRINT = 0
 WD_EXPORT_ALL_DOCUMENT = 0
@@ -35,6 +36,13 @@ def convert_rtf_files(
     overwrite: bool = True,
     on_progress: ProgressCallback | None = None,
 ) -> BatchConversionResult:
+    """Convert a list of RTF files to PDF using one shared Word instance.
+
+    Word COM automation is single-threaded and stateful, so we start ONE Word
+    process, convert every file through it in sequence, and always shut it down
+    in the ``finally`` block. Individual failures are captured per-file (in the
+    returned result) rather than aborting the whole batch.
+    """
     def progress(message: str) -> None:
         if on_progress:
             on_progress(message)
@@ -45,14 +53,18 @@ def convert_rtf_files(
         return result
 
     progress(f"Found {len(rtf_files)} RTF file(s).")
+    # COM must be initialized on the thread that uses it, and released at the end
+    # (paired CoInitialize/CoUninitialize in the finally block below).
     pythoncom.CoInitialize()
     word = None
     try:
         progress("Starting Microsoft Word in background...")
+        # DispatchEx starts a SEPARATE, dedicated Word process so we never
+        # disturb (or get disturbed by) a Word the user already has open.
         word = win32com.client.DispatchEx("Word.Application")
         word.Visible = False
         word.DisplayAlerts = WD_ALERTS_NONE
-        
+
         # Disable background spelling and grammar checks to prevent popups that block automation
         try:
             word.Options.CheckSpellingAsYouType = False
@@ -78,6 +90,8 @@ def convert_rtf_files(
                 result.failed += 1
                 progress(f"  [ERROR] {conversion.error}")
     finally:
+        # Always quit Word and release COM, even on error - otherwise a hidden
+        # WINWORD.EXE process leaks and accumulates on every run.
         if word is not None:
             try:
                 word.Quit()
@@ -94,6 +108,13 @@ def convert_rtf_to_pdf(
     overwrite: bool = True,
     word_app: Any | None = None,
 ) -> ConversionResult:
+    """Convert a single RTF to PDF via an already-open Word instance.
+
+    Also extracts the TFL title from the document's header while it is open.
+    Returns a ConversionResult with status CONVERTED / SKIPPED (PDF already
+    exists and overwrite=False) / FAILED. The document is always closed in the
+    ``finally`` block so no hidden Word document/process is left behind.
+    """
     input_path = os.path.abspath(rtf_path)
     output_path = _pdf_path_for_rtf(input_path)
 
@@ -135,6 +156,11 @@ def convert_rtf_to_pdf(
                 title=title,
             )
 
+        # Export to PDF. Notable arguments:
+        #   ExportFormat=WD_EXPORT_FORMAT_PDF (17) -> produce a PDF.
+        #   CreateBookmarks=0 -> do NOT let Word add bookmarks; our own
+        #     bookmark_writer step adds exactly one clean top-level bookmark later.
+        #   UseISO19005_1=False -> standard PDF, not the stricter PDF/A.
         doc.ExportAsFixedFormat(
             OutputFileName=output_path,
             ExportFormat=WD_EXPORT_FORMAT_PDF,
@@ -164,6 +190,8 @@ def convert_rtf_to_pdf(
             error=str(exc),
         )
     finally:
+        # Close the document without saving. Leaving documents open would keep
+        # them resident in the hidden Word process (a memory/handle leak).
         if doc is not None:
             try:
                 doc.Close(SaveChanges=WD_DO_NOT_SAVE_CHANGES)
