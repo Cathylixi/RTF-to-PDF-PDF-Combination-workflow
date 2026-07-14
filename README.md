@@ -90,10 +90,10 @@ A checkbox — **"On error, skip the bad file and finish (else stop and keep a
 partial)"** — controls what happens when a PDF can't be combined (e.g. damaged or
 encrypted):
 
-- **Skip (default):** the bad file is skipped and the rest are combined, so a
-  single run yields a complete output missing only that file. Skipped files are
-  reported in the log and a popup.
-- **Stop:** the tool stops at the bad file and saves the good ones to
+- **Skip (tick the checkbox):** the bad file is skipped and the rest are
+  combined, so a single run yields a complete output missing only that file.
+  Skipped files are reported in the log and a popup.
+- **Stop (default):** the tool stops at the bad file and saves the good ones to
   `combined_pdf_partial.pdf`, plus a `..._partial.filelist.txt` manifest of what
   it contains. A popup reports **`Combined X of Y files`**, names the file that
   stopped it, and offers to **continue now**:

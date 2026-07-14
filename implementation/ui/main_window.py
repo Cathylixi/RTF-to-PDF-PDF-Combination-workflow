@@ -43,7 +43,7 @@ class MainWindow:
         self.overwrite_pdfs_var = tk.BooleanVar(value=True)
         self.create_toc_var = tk.BooleanVar(value=True)
         self.split_tfl_var = tk.BooleanVar(value=False)
-        self.skip_bad_var = tk.BooleanVar(value=True)
+        self.skip_bad_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="Ready")
 
         self._message_queue: "queue.Queue[tuple[str, Any]]" = queue.Queue()

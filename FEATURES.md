@@ -104,12 +104,8 @@ If a PDF can't be combined (for example a damaged or encrypted file), you choose
 what happens with the checkbox **"On error, skip the bad file and finish
 (else stop and keep a partial)"**:
 
-**Skip (default, most convenient):** the tool **skips the bad file and keeps
-combining the rest**, so one run gives you a complete `combined_pdf.pdf` (missing
-only the bad file). The log and a popup list which files were skipped.
-
-**Stop:** the tool **stops at the bad file and keeps the ones that already
-worked**, saving them to `combined_pdf_partial.pdf`. A popup tells you
+**Stop (default):** the tool **stops at the bad file and keeps the ones that
+already worked**, saving them to `combined_pdf_partial.pdf`. A popup tells you
 **"Combined X of Y files"** (e.g. "Combined 6 of 10"), names the file that
 stopped it, and asks **"Continue combining the rest now?"**:
 
@@ -125,9 +121,11 @@ stopped it, and asks **"Continue combining the rest now?"**:
 Think of it as *"combine 200 of 200"* just being the perfect case of *"combine
 X of Y"* — you always keep what's done and only ever add what's left.
 
-> Tip: continuing only helps if you can **fix or replace** the bad file. If a
-> file is genuinely unusable, choose **Skip** instead — otherwise "continue"
-> will just stop at that same file again.
+**Skip (tick the checkbox):** the tool **skips the bad file and keeps combining
+the rest**, so one run gives you a complete `combined_pdf.pdf` (missing only the
+bad file). The log and a popup list which files were skipped. Use this when a
+file is genuinely unusable and you just want to leave it out — otherwise Stop's
+"continue" would just halt on it again.
 
 (Note: if the combine fails only because the whole set is too large to write at
 once, neither the skip nor the partial rescue can help — that case needs a
