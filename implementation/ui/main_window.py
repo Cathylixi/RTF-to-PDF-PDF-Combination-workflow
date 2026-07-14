@@ -382,10 +382,10 @@ class MainWindow:
         # Resume: if a previous stopped run left a partial + manifest, offer to
         # continue it and auto-uncheck the files already folded into the partial.
         base_pdf = ""
-        unchecked: set[str] = set()
+        already_names: set[str] = set()
         resume = find_partial_resume(folder_path, DEFAULT_OUTPUT_FILENAME)
         if resume is not None:
-            partial_path, already_names = resume
+            partial_path, resume_names = resume
             if messagebox.askyesno(
                 "Resume Previous Combine",
                 f"Found an unfinished '{os.path.basename(partial_path)}' from a "
@@ -395,12 +395,34 @@ class MainWindow:
                 "one complete PDF.",
             ):
                 base_pdf = partial_path
-                unchecked = {
-                    pdf.path for pdf in pdf_files
-                    if os.path.basename(pdf.path) in already_names
-                }
+                already_names = resume_names
                 overwrite_output = True  # the complete output replaces any prior one
 
+        self._overwrite_output = overwrite_output
+        self._select_and_launch_combine(
+            excel_path, pdf_files, base_pdf, already_names, release_busy_on_cancel=False
+        )
+
+    def _select_and_launch_combine(
+        self,
+        excel_path: str,
+        pdf_files: list,
+        base_pdf: str,
+        already_names: set,
+        release_busy_on_cancel: bool,
+    ) -> None:
+        """Show the include-checklist (already-combined files pre-unchecked) and
+        launch the PDF-only combine. Shared by the manual "Combine Existing PDFs"
+        entry and the auto-resume after a stop.
+
+        ``release_busy_on_cancel`` is True when called mid-run (the auto-resume,
+        where the UI is already busy) so cancelling the checklist frees the UI;
+        it is False for the manual entry, which hasn't set the busy state yet.
+        """
+        unchecked = {
+            pdf.path for pdf in pdf_files
+            if os.path.basename(pdf.path) in already_names
+        }
         selected = self._select_files(
             "Select PDF files to combine",
             [pdf.path for pdf in pdf_files],
@@ -408,9 +430,9 @@ class MainWindow:
         )
         if selected is None:
             self._log("[INFO] File selection cancelled. Workflow aborted.")
+            if release_busy_on_cancel:
+                self._set_busy(False)
             return
-
-        self._overwrite_output = overwrite_output
         self._start_pdf_only_phase1(excel_path, set(selected), base_pdf)
 
     def _start_pdf_only_phase1(
@@ -732,23 +754,14 @@ class MainWindow:
             self._set_busy(False)
             return
 
-        # Files already inside the partial start unchecked ("already combined").
-        unchecked = {
-            pdf.path for pdf in pdf_files
-            if os.path.basename(pdf.path) in already_names
-        }
-        selected = self._select_files(
-            "Select the remaining PDF files to combine",
-            [pdf.path for pdf in pdf_files],
-            unchecked_paths=unchecked,
-        )
-        if selected is None:
-            self._log("[INFO] Resume cancelled. The partial file was kept.")
-            self._set_busy(False)
-            return
-
+        # Reuse the shared checklist+launch path (already-combined files start
+        # unchecked). release_busy_on_cancel=True because the UI is busy from the
+        # stopped run, so a cancel here must free it.
         self._overwrite_output = True  # the complete output replaces any prior one
-        self._start_pdf_only_phase1(excel_path, set(selected), partial_path)
+        self._select_and_launch_combine(
+            excel_path, pdf_files, partial_path, already_names,
+            release_busy_on_cancel=True,
+        )
 
     def _enqueue(self, kind: str, payload: Any) -> None:
         self._message_queue.put((kind, payload))
