@@ -7,7 +7,12 @@ from pypdf import PdfReader, PdfWriter
 
 from core.pdf_scanner import scan_pdf_folder
 from core.toc_generator import add_toc_from_bookmarks
-from utils.models import DEFAULT_OUTPUT_FILENAME, CombineResult, PdfFileInfo
+from utils.models import (
+    DEFAULT_OUTPUT_FILENAME,
+    CombineResult,
+    CombineStoppedError,
+    PdfFileInfo,
+)
 
 ProgressCallback = Callable[[str], None]
 
@@ -54,6 +59,19 @@ def combine_pdfs(
     partial_filename = f"{root}_partial{ext}"
     partial_path = os.path.join(folder_path, partial_filename)
     manifest_path = os.path.join(folder_path, f"{root}_partial.filelist.txt")
+
+    # Resume detection: if the partial file itself is among the inputs, this is a
+    # continued combine (the partial holds everything done so far). The manifest
+    # must then ACCUMULATE real source names across stops - we seed it from the
+    # old manifest and never record the partial's own name - so a later resume
+    # can tell what's already done and won't re-combine it. `total` (Y) counts
+    # the real target files: previously-done (seed) + this run's non-partial ones.
+    def _is_partial(path: str) -> bool:
+        return os.path.basename(path).lower() == partial_filename.lower()
+
+    resuming = any(_is_partial(p) for p in pdf_paths)
+    seed_names = _read_manifest(manifest_path) if resuming else []
+    total_target = len(seed_names) + sum(1 for p in pdf_paths if not _is_partial(p))
 
     # Hidden temp files we write to before atomically swapping into place.
     # Remove any left over from a previously interrupted run so they can't be
@@ -109,6 +127,15 @@ def combine_pdfs(
             progress(f"Added {page_count} page(s) from {file_name}.")
 
         appended = len(appended_paths)
+        # Real source names combined so far, counting across resumes and never
+        # listing the partial itself: previously-done (seed) + this run's new,
+        # non-partial files. This is what the manifest and the X/Y count use.
+        new_real = [
+            os.path.basename(p) for p in appended_paths if not _is_partial(p)
+        ]
+        combined_names = seed_names + new_real
+        combined_count = len(combined_names)  # X (real files done)
+
         if appended == 0:
             if failed_info is not None:
                 _, name, err = failed_info
@@ -121,24 +148,34 @@ def combine_pdfs(
 
         if failed_info is not None:
             # Stop mode: rescue the combined files into a partial PDF and write a
-            # manifest of their names so a later run can resume and de-duplicate.
+            # manifest of the REAL source names (accumulated) so a later run can
+            # resume and de-duplicate. Then raise CombineStoppedError carrying the
+            # X/Y progress so the GUI can offer to continue.
             progress(
-                f"Saving the first {appended} successful file(s) to {partial_filename}..."
+                f"Saving the {combined_count} completed file(s) to {partial_filename}..."
             )
             with open(partial_tmp, "wb") as partial_file:
                 writer.write(partial_file)
             os.replace(partial_tmp, partial_path)
             try:
                 with open(manifest_path, "w", encoding="utf-8") as manifest_file:
-                    manifest_file.write(
-                        "\n".join(os.path.basename(p) for p in appended_paths)
-                    )
+                    manifest_file.write("\n".join(combined_names))
             except OSError:
                 pass
             idx, name, err = failed_info
-            raise RuntimeError(
-                f"Combine stopped at file {idx}/{len(pdf_paths)} ({name}): {err}. "
-                f"The first {appended} file(s) were saved to {partial_filename}."
+            progress(
+                f"Combined {combined_count} of {total_target} file(s) so far."
+            )
+            raise CombineStoppedError(
+                combined=combined_count,
+                total=total_target,
+                partial_path=partial_path,
+                stopped_file=name,
+                message=(
+                    f"Combine stopped at {name} ({combined_count} of "
+                    f"{total_target} done): {err}. The completed file(s) were "
+                    f"saved to {partial_filename}."
+                ),
             )
 
         # Atomic write: fully write the temp file first, then swap it into the
@@ -148,6 +185,7 @@ def combine_pdfs(
             writer.write(output_file)
 
         os.replace(temp_path, output_path)
+        progress(f"Combined {combined_count} of {total_target} file(s).")
         if skipped_files:
             progress(
                 f"Combine completed with {len(skipped_files)} file(s) skipped: "
@@ -200,3 +238,18 @@ def _resolve_input_files(
 
     scanned: list[PdfFileInfo] = scan_pdf_folder(folder_path, output_filename)
     return [pdf.path for pdf in scanned]
+
+
+def _read_manifest(manifest_path: str) -> list[str]:
+    """Return the source names listed in an existing ``_partial`` manifest.
+
+    Used to seed the manifest when resuming so already-combined files are
+    accumulated (not lost) across repeated stops. Missing/unreadable -> [].
+    """
+    if not os.path.isfile(manifest_path):
+        return []
+    try:
+        with open(manifest_path, encoding="utf-8") as manifest_file:
+            return [line.strip() for line in manifest_file if line.strip()]
+    except OSError:
+        return []

@@ -234,6 +234,7 @@ def run_rtf_conversion_phase(
         create_toc=create_toc,
         split_by_tfl=split_by_tfl,
         skip_bad_files=skip_bad_files,
+        from_conversion=True,  # RTF flow -> enables the "converted X/Y" prompt
         output_filename=output_filename,
         rtf_total=len(rtf_files),
         rtf_converted=conversion.converted,

@@ -4,6 +4,33 @@ from dataclasses import dataclass, field
 
 DEFAULT_OUTPUT_FILENAME = "combined_pdf.pdf"
 
+
+class CombineStoppedError(Exception):
+    """Raised by ``combine_pdfs`` (stop mode) when a PDF can't be added.
+
+    Unlike a plain error, this carries the progress so the GUI can show an
+    "X of Y" prompt and offer to resume: the already-combined files are saved
+    to a ``_partial`` PDF, and ``combined``/``total`` count REAL source files
+    (across resumes), not the partial itself.
+    """
+
+    def __init__(
+        self,
+        combined: int,
+        total: int,
+        partial_path: str,
+        stopped_file: str,
+        message: str = "",
+    ) -> None:
+        self.combined = combined
+        self.total = total
+        self.partial_path = partial_path
+        self.stopped_file = stopped_file
+        super().__init__(
+            message
+            or f"Combine stopped at {stopped_file} ({combined} of {total} done)."
+        )
+
 # When "Split by TFL" is enabled, each category is combined into its own file.
 SPLIT_OUTPUT_FILENAMES = {
     "Table": "combined_table.pdf",
@@ -122,6 +149,7 @@ class Phase1Result:
     split_by_tfl: bool = False         # one file per T/F/L category instead of one combined
     skip_bad_files: bool = False       # skip unreadable PDFs vs stop-and-keep-a-partial
     base_pdf: str = ""                 # a "_partial" PDF to resume/build on top of (de-dup)
+    from_conversion: bool = False      # True only for the RTF flow (gates the "converted X/Y" prompt)
     output_filename: str = DEFAULT_OUTPUT_FILENAME
     rtf_total: int = 0
     rtf_converted: int = 0

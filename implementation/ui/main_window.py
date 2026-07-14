@@ -20,7 +20,12 @@ from core.workflow_runner import (
 from ui.file_select_dialog import FileSelectDialog
 from ui.sort_dialog import SortDialog
 from utils.logger import get_logger
-from utils.models import DEFAULT_OUTPUT_FILENAME, Phase1Result, WorkflowResult
+from utils.models import (
+    DEFAULT_OUTPUT_FILENAME,
+    CombineStoppedError,
+    Phase1Result,
+    WorkflowResult,
+)
 
 logger = get_logger(__name__)
 
@@ -486,6 +491,23 @@ class MainWindow:
                         + ", ".join(result.skipped_files)
                     )
                     self._enqueue("skipped", list(result.skipped_files))
+                # Success path: release the UI.
+                self._enqueue("done", None)
+            except CombineStoppedError as stopped:
+                # Stopped with a partial saved. Hand off to the GUI thread to ask
+                # "combined X of Y - continue?". Deliberately DO NOT enqueue "done"
+                # here: the combine_stopped handler owns the busy state (starting a
+                # resume keeps it busy; choosing No releases it). A stray "done"
+                # would wrongly unlock the UI mid-resume.
+                self._enqueue(
+                    "combine_stopped",
+                    {
+                        "combined": stopped.combined,
+                        "total": stopped.total,
+                        "partial_path": stopped.partial_path,
+                        "stopped_file": stopped.stopped_file,
+                    },
+                )
             except Exception as exc:
                 logger.exception("Phase 2 worker failed")
                 self._enqueue_log(f"[ERROR] {exc}")
@@ -495,7 +517,7 @@ class MainWindow:
                     "'Combine Existing PDFs + Add Bookmarks' without re-converting - "
                     "un-check the problem file in the selection window to skip it."
                 )
-            finally:
+                # Plain error path: release the UI.
                 self._enqueue("done", None)
 
         self._worker = threading.Thread(target=worker, daemon=True)
@@ -517,6 +539,23 @@ class MainWindow:
             f"converted={phase1.rtf_converted} skipped={phase1.rtf_skipped} "
             f"failed={phase1.rtf_failed}."
         )
+
+        # Checkpoint (RTF flow only): confirm the conversion result before
+        # moving on to combine. Combine Existing PDFs has no convert step, so
+        # from_conversion is False there and this is skipped.
+        if phase1.from_conversion:
+            failed_note = (
+                f" ({phase1.rtf_failed} failed)" if phase1.rtf_failed else ""
+            )
+            if not messagebox.askyesno(
+                "Conversion Complete",
+                f"Converted {phase1.rtf_converted} of {phase1.rtf_total} RTF "
+                f"file(s){failed_note}.\n\nContinue to combine?",
+            ):
+                self._log("[INFO] Stopped after conversion by user. Workflow aborted.")
+                self._enqueue("done", None)
+                return
+
         # Step 1: optional "add existing PDFs from another folder" prompt.
         self._add_existing_pdfs(phase1)
 
@@ -635,6 +674,82 @@ class MainWindow:
             phase1.successful_results.extend(added)
             self._log(f"[INFO] Added {len(added)} existing PDF(s) to this run.")
 
+    def _handle_combine_stopped(self, data: dict) -> None:
+        """A stop-mode combine saved a partial - show X/Y and offer to continue.
+
+        Runs on the GUI thread and OWNS the busy state for the stop case (the
+        worker deliberately did not send "done"): choosing Yes starts a resume
+        that keeps the UI busy; choosing No releases it. This is what prevents a
+        stray "done" from unlocking the UI mid-resume (the race in the plan).
+        """
+        combined = data["combined"]
+        total = data["total"]
+        remaining = max(0, total - combined)
+        cont = messagebox.askyesno(
+            "Combine Incomplete",
+            f"Combined {combined} of {total} file(s).\n\n"
+            f"'{data['stopped_file']}' couldn't be added, so the set isn't "
+            f"complete yet. The {combined} completed file(s) were saved to "
+            f"{os.path.basename(data['partial_path'])}.\n\n"
+            f"Fix or replace that file, then click Yes to continue combining the "
+            f"remaining {remaining}.\n\n"
+            "(If it can't be fixed, click No and re-run with 'skip the bad file' "
+            "checked - continuing without fixing it will just stop at the same "
+            "file again.)\n\nContinue now?",
+        )
+        if not cont:
+            self._log(
+                "[INFO] Stopped. The partial file and its list were kept - you "
+                "can resume later with 'Combine Existing PDFs + Add Bookmarks'."
+            )
+            self._set_busy(False)
+            return
+        self._begin_resume()
+
+    def _begin_resume(self) -> None:
+        """Start a resume combine from the leftover partial (with checklist).
+
+        Reuses the existing resume machinery: detect the partial + its manifest,
+        pre-uncheck the already-combined files, and combine the partial + the
+        rest into one complete file. The UI stays busy throughout.
+        """
+        folder_path = self.folder_path_var.get().strip()
+        resume = find_partial_resume(folder_path, DEFAULT_OUTPUT_FILENAME)
+        if resume is None:
+            self._log("[ERROR] Could not find the partial file to resume from.")
+            self._set_busy(False)
+            return
+        partial_path, already_names = resume
+
+        excel_path = self._resolve_excel_path(folder_path)
+        if not excel_path:
+            self._set_busy(False)
+            return
+        try:
+            pdf_files = scan_pdf_folder(folder_path, output_filename=DEFAULT_OUTPUT_FILENAME)
+        except Exception as exc:
+            messagebox.showerror("Error", f"Failed to scan PDF files:\n{exc}")
+            self._set_busy(False)
+            return
+
+        # Files already inside the partial start unchecked ("already combined").
+        unchecked = {
+            pdf.path for pdf in pdf_files
+            if os.path.basename(pdf.path) in already_names
+        }
+        selected = self._select_files(
+            "Select the remaining PDF files to combine",
+            [pdf.path for pdf in pdf_files],
+            unchecked_paths=unchecked,
+        )
+        if selected is None:
+            self._log("[INFO] Resume cancelled. The partial file was kept.")
+            self._set_busy(False)
+            return
+
+        self._overwrite_output = True  # the complete output replaces any prior one
+        self._start_pdf_only_phase1(excel_path, set(selected), partial_path)
+
     def _enqueue(self, kind: str, payload: Any) -> None:
         self._message_queue.put((kind, payload))
 
@@ -655,6 +770,8 @@ class MainWindow:
                         "These file(s) could not be combined and were skipped:\n\n"
                         + "\n".join(payload),
                     )
+                elif kind == "combine_stopped":
+                    self._handle_combine_stopped(payload)
                 elif kind == "done":
                     self._set_busy(False)
         except queue.Empty:

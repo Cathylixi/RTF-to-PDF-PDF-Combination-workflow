@@ -14,17 +14,19 @@ For how to use it, see [README.md](README.md).
    default, with Select All / Clear All). Only the checked files are processed.
 3. The tool **turns the selected RTFs into PDFs** (using Microsoft Word in the
    background) and **reads each report's title** automatically.
-4. It asks whether you want to **add existing PDFs** (from any other folder) to
+4. It shows **"Converted X of Y RTF files — continue to combine?"** so you can
+   check the conversion count before moving on. (Only in the RTF workflow.)
+5. It asks whether you want to **add existing PDFs** (from any other folder) to
    combine together with the converted ones — see below. You can skip this.
-5. A window pops up so you can **arrange the order** — by group
+6. A window pops up so you can **arrange the order** — by group
    (Table / Figure / Listing / Other) and by individual file.
-6. **It pauses and opens `TOC.xlsx` in Excel so you can review and fix the
+7. **It pauses and opens `TOC.xlsx` in Excel so you can review and fix the
    titles.** Some titles can't always be read from the report header (they come
    up blank or wrong), so this is your chance to type them in. Fix the
    `FINAL_TITLE` column, **save (Ctrl+S)**, then click **OK** to continue. The
    titles you save here are the ones used in the bookmarks and the table of
-   contents. (Just edit titles — the order is the one you set in step 5.)
-7. The tool then:
+   contents. (Just edit titles — the order is the one you set in step 6.)
+8. The tool then:
    - adds a **bookmark** to each PDF (using your reviewed titles),
    - **combines** them into one `combined_pdf.pdf`,
    - and adds a **clickable table-of-contents page** at the front.
@@ -107,16 +109,25 @@ combining the rest**, so one run gives you a complete `combined_pdf.pdf` (missin
 only the bad file). The log and a popup list which files were skipped.
 
 **Stop:** the tool **stops at the bad file and keeps the ones that already
-worked**, saving them to `combined_pdf_partial.pdf`. The log shows exactly which
-file (e.g. "file 10 of 25") stopped it. Your individual PDFs and `TOC.xlsx` stay
-intact.
+worked**, saving them to `combined_pdf_partial.pdf`. A popup tells you
+**"Combined X of Y files"** (e.g. "Combined 6 of 10"), names the file that
+stopped it, and asks **"Continue combining the rest now?"**:
 
-**Resuming after Stop (automatic de-dup):** later click **Combine Existing PDFs +
-Add Bookmarks** on that folder. The tool notices the leftover partial and offers
-to **resume** it: the files already inside the partial are **auto-unchecked and
-marked "(already combined)"**, so you don't have to hunt for them. It then
-appends the rest onto the partial to produce one complete file, and cleans up the
-partial afterwards.
+- **Yes** → fix or replace the bad file, then it re-opens the file checklist
+  with the already-combined files **auto-unchecked**, and continues onto the
+  partial to build one complete file. If it hits *another* bad file, you get the
+  same "Combined X of Y — continue?" popup again — so you can work through them
+  one at a time, and **nothing already combined is ever redone**.
+- **No** → it keeps the partial (and its list) so you can resume later from the
+  **Combine Existing PDFs + Add Bookmarks** button, which does the same auto-
+  unchecking.
+
+Think of it as *"combine 200 of 200"* just being the perfect case of *"combine
+X of Y"* — you always keep what's done and only ever add what's left.
+
+> Tip: continuing only helps if you can **fix or replace** the bad file. If a
+> file is genuinely unusable, choose **Skip** instead — otherwise "continue"
+> will just stop at that same file again.
 
 (Note: if the combine fails only because the whole set is too large to write at
 once, neither the skip nor the partial rescue can help — that case needs a
@@ -150,6 +161,7 @@ driven by `TOC.xlsx`, not by "whatever PDFs happen to be in the folder".
 1. Scan / pick the `.rtf` files.
 2. Microsoft Word turns each selected RTF into a **plain PDF**.
 3. At the same time, each report's **title is read** from the Word page header.
+4. A checkpoint shows **"Converted X of Y — continue to combine?"**.
 
 At the end of Stage 1 you just have ordinary PDFs — **no bookmarks yet**.
 

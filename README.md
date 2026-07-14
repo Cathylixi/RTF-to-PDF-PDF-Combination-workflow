@@ -31,16 +31,18 @@ tool then runs the pipeline:
 3. Start Microsoft Word in the background and convert each selected RTF to a PDF
    next to the original file. The TFL title is extracted from the Word header at
    the same time.
-4. **Ask whether to add existing PDFs.** Optionally pick another folder and
+4. **Conversion checkpoint.** A prompt reports `Converted X of Y RTF file(s)
+   (Z failed)` and asks whether to continue to the combine (RTF flow only).
+5. **Ask whether to add existing PDFs.** Optionally pick another folder and
    check which existing PDFs to bring in. Selected PDFs are **copied into the
    working folder** (originals untouched) and take their **file name as the
    title**. You can add from more than one folder.
-5. **Pop up the Customize Combine Order dialog.** All files (converted + added)
+6. **Pop up the Customize Combine Order dialog.** All files (converted + added)
    are grouped into `Table` / `Figure` / `Listing` / `Other`. You can re-order
    the four categories on the left and re-order individual files inside the
    selected category on the right. Click `Confirm` to continue, or `Cancel` to
    abort.
-6. Write `TOC.xlsx` in the same folder, using the order you just chose:
+7. Write `TOC.xlsx` in the same folder, using the order you just chose:
 
    ```text
    FILENAME           FINAL_TITLE
@@ -49,20 +51,20 @@ tool then runs the pipeline:
    `FILENAME` is the base name of the file (no extension), for example
    `t-14-01-01`. `FINAL_TITLE` is the concatenated `Table / Figure / Listing`
    title from the Word page header (or the file name, for added PDFs).
-7. **Pause for title review.** `TOC.xlsx` is opened in Excel and the workflow
+8. **Pause for title review.** `TOC.xlsx` is opened in Excel and the workflow
    waits. Fix any missing or wrong titles in the `FINAL_TITLE` column (some may
    be blank when the header couldn't be read), **save**, and click `OK`. The
    combine step then **reuses this edited `TOC.xlsx`** (it is not overwritten),
    so your titles flow into the bookmarks and the clickable TOC. Only titles are
-   edited here — the combine order stays as set in step 5. Click `Cancel` to
+   edited here — the combine order stays as set in step 6. Click `Cancel` to
    abort.
-8. Read the (edited) `TOC.xlsx` and match each row to a PDF.
+9. Read the (edited) `TOC.xlsx` and match each row to a PDF.
    `TOC.xlsx` is authoritative: **every row must resolve to a PDF in the folder**.
    If any listed file is missing, the run **stops with an error** naming the
    missing files (no partial output is produced) rather than silently skipping
    them. PDFs in the folder that are not listed in `TOC.xlsx` are left out.
-9. Write one top-level bookmark into each matched PDF using `FINAL_TITLE`.
-10. Combine the matched PDFs in the user-defined order, preserving each PDF's
+10. Write one top-level bookmark into each matched PDF using `FINAL_TITLE`.
+11. Combine the matched PDFs in the user-defined order, preserving each PDF's
     bookmarks, and optionally insert a clickable Table of Contents page. The
     result is either a single `combined_pdf.pdf` or, if **Split into separate
     T/F/L files** is checked, one `combined_<category>.pdf` per category.
@@ -92,15 +94,30 @@ encrypted):
   single run yields a complete output missing only that file. Skipped files are
   reported in the log and a popup.
 - **Stop:** the tool stops at the bad file and saves the good ones to
-  `combined_pdf_partial.pdf` (or `combined_<category>_partial.pdf` when
-  splitting), plus a `..._partial.filelist.txt` manifest of what it contains. The
-  log names the file that stopped it.
+  `combined_pdf_partial.pdf`, plus a `..._partial.filelist.txt` manifest of what
+  it contains. A popup reports **`Combined X of Y files`**, names the file that
+  stopped it, and offers to **continue now**:
+  - **Yes** — after you fix/replace the bad file, it re-opens the checklist with
+    the already-combined files auto-unchecked and continues onto the partial. If
+    it stops again, the same `Combined X of Y — continue?` popup reappears, so
+    multiple bad files can be worked through one at a time. `combine_pdfs` raises
+    a `CombineStoppedError` carrying the `combined`/`total` counts; the manifest
+    accumulates the **real source names across resumes** (never the partial's own
+    name) so nothing already combined is ever re-combined.
+  - **No** — the partial + manifest are kept for a later manual resume.
 
-**Resuming a Stop:** rerun **Combine Existing PDFs** on the folder — the tool
-detects the leftover partial and offers to resume it. The files already in the
-partial are auto-unchecked (labelled "already combined") in the selection dialog,
-the rest are appended onto the partial to form one complete PDF, and the partial
-and its manifest are removed afterwards.
+Conceptually a full `Y of Y` combine is just the perfect case of `X of Y`: you
+always keep what's done and only ever add what's left.
+
+**Resuming later (manual):** rerun **Combine Existing PDFs** on the folder — the
+tool detects the leftover partial and offers to resume it (same auto-unchecking),
+appends the rest onto the partial to form one complete PDF, and removes the
+partial and its manifest afterwards.
+
+> Continuing only helps if the bad file can be **fixed/replaced**; otherwise use
+> **Skip**, since continuing will just stop at the same file again. (The stop /
+> resume interaction applies to the single combined file; **split** mode keeps
+> its per-category "one bad category is skipped, the rest finish" behavior.)
 
 (If the combine fails only because the whole set is too large to write at once,
 neither the skip nor the partial rescue can help.)
