@@ -65,9 +65,13 @@ tool then runs the pipeline:
    them. PDFs in the folder that are not listed in `TOC.xlsx` are left out.
 10. Write one top-level bookmark into each matched PDF using `FINAL_TITLE`.
 11. Combine the matched PDFs in the user-defined order, preserving each PDF's
-    bookmarks, and optionally insert a clickable Table of Contents page. The
-    result is either a single `combined_pdf.pdf` or, if **Split into separate
-    T/F/L files** is checked, one `combined_<category>.pdf` per category.
+    bookmarks. **Before the combined file is written**, a confirmation shows
+    `Combined X of Y - create the final combined_pdf.pdf?` (Yes writes it, No
+    skips creating it); this appears for every run, including a complete
+    `Y of Y`. On Yes, a clickable Table of Contents page is optionally inserted.
+    The result is either a single `combined_pdf.pdf` or, if **Split into separate
+    T/F/L files** is checked, one `combined_<category>.pdf` per category (split
+    mode writes directly, without the per-file confirm).
 
 ### B. Combine Existing PDFs + Add Bookmarks (skip conversion)
 

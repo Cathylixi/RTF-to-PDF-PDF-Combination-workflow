@@ -22,6 +22,7 @@ from ui.sort_dialog import SortDialog
 from utils.logger import get_logger
 from utils.models import (
     DEFAULT_OUTPUT_FILENAME,
+    CombineCancelledError,
     CombineStoppedError,
     Phase1Result,
     WorkflowResult,
@@ -490,12 +491,26 @@ class MainWindow:
         """
         self._log("[Phase 2/2] Writing TOC.xlsx, bookmarks, and combined PDF...")
 
+        def confirm_write(combined: int, total: int) -> bool:
+            """Runs on the worker thread; blocks until the GUI answers the
+            'create the final file?' prompt. Used so every combine (complete or
+            not) is confirmed before anything is written to disk."""
+            event = threading.Event()
+            holder = {"answer": False}
+            self._enqueue(
+                "confirm_write",
+                {"combined": combined, "total": total, "event": event, "holder": holder},
+            )
+            event.wait()
+            return holder["answer"]
+
         def worker() -> None:
             try:
                 result = run_combine_phase(
                     phase1,
                     ordered_results,
                     reuse_existing_toc=reuse_existing_toc,
+                    confirm_write=confirm_write,
                     on_progress=self._enqueue_log,
                 )
                 self._enqueue_log(_summary_line(result))
@@ -514,6 +529,14 @@ class MainWindow:
                     )
                     self._enqueue("skipped", list(result.skipped_files))
                 # Success path: release the UI.
+                self._enqueue("done", None)
+            except CombineCancelledError:
+                # User declined the "create the final file?" prompt: nothing was
+                # written. Keep the individual PDFs / TOC / any partial as-is.
+                self._enqueue_log(
+                    "[INFO] Cancelled - no combined file was created. Your "
+                    "individual PDFs and TOC.xlsx were kept."
+                )
                 self._enqueue("done", None)
             except CombineStoppedError as stopped:
                 # Stopped with a partial saved. Hand off to the GUI thread to ask
@@ -783,6 +806,13 @@ class MainWindow:
                         "These file(s) could not be combined and were skipped:\n\n"
                         + "\n".join(payload),
                     )
+                elif kind == "confirm_write":
+                    payload["holder"]["answer"] = messagebox.askyesno(
+                        "Create Combined File?",
+                        f"Combined {payload['combined']} of {payload['total']} "
+                        f"file(s).\n\nCreate the final {DEFAULT_OUTPUT_FILENAME} now?",
+                    )
+                    payload["event"].set()
                 elif kind == "combine_stopped":
                     self._handle_combine_stopped(payload)
                 elif kind == "done":

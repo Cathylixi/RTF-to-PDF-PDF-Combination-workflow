@@ -342,6 +342,7 @@ def run_combine_phase(
     phase1: Phase1Result,
     ordered_results: list[ConversionResult],
     reuse_existing_toc: bool = False,
+    confirm_write: Callable[[int, int], bool] | None = None,
     on_progress: ProgressCallback | None = None,
 ) -> WorkflowResult:
     """Phase 2: take the user-ordered ConversionResult list, write TOC.xlsx,
@@ -517,6 +518,7 @@ def run_combine_phase(
             create_toc=phase1.create_toc,
             input_files=combine_inputs,
             skip_bad_files=phase1.skip_bad_files,
+            confirm_write=confirm_write,  # ask "create the final file?" before writing
             on_progress=on_progress,
         )
         result.output_path = combine_result.output_path

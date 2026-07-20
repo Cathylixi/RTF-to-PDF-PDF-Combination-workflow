@@ -28,8 +28,12 @@ For how to use it, see [README.md](README.md).
    contents. (Just edit titles — the order is the one you set in step 6.)
 8. The tool then:
    - adds a **bookmark** to each PDF (using your reviewed titles),
-   - **combines** them into one `combined_pdf.pdf`,
-   - and adds a **clickable table-of-contents page** at the front.
+   - **combines** them, and — **before writing the file** — asks
+     **"Combined X of Y — create the final `combined_pdf.pdf`?"**. Click **Yes**
+     to write it (or **No** to skip creating it and keep just the individual
+     PDFs + `TOC.xlsx`). This confirmation shows every time, even for a complete
+     `Y of Y` run.
+   - adds a **clickable table-of-contents page** at the front.
 
 **Options:** include subfolders, overwrite existing PDFs, turn the
 table-of-contents page on/off, **split into separate T/F/L files**, and choose

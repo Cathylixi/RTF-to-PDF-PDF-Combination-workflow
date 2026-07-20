@@ -9,12 +9,16 @@ from core.pdf_scanner import scan_pdf_folder
 from core.toc_generator import add_toc_from_bookmarks
 from utils.models import (
     DEFAULT_OUTPUT_FILENAME,
+    CombineCancelledError,
     CombineResult,
     CombineStoppedError,
     PdfFileInfo,
 )
 
 ProgressCallback = Callable[[str], None]
+# Called with (combined_count, total) right before the final write; return False
+# to cancel writing the combined file. None means "always write" (no prompt).
+ConfirmWriteCallback = Callable[[int, int], bool]
 
 
 def combine_pdfs(
@@ -25,6 +29,7 @@ def combine_pdfs(
     create_toc: bool = True,
     input_files: list[str] | None = None,
     skip_bad_files: bool = False,
+    confirm_write: ConfirmWriteCallback | None = None,
     on_progress: ProgressCallback | None = None,
 ) -> CombineResult:
     """Combine the given PDFs into one file, optionally adding a clickable TOC.
@@ -176,6 +181,17 @@ def combine_pdfs(
                     f"{total_target} done): {err}. The completed file(s) were "
                     f"saved to {partial_filename}."
                 ),
+            )
+
+        # Confirm-before-write: let the caller (GUI) show "Combined X of Y -
+        # create the final file?" and cancel if the user declines. Nothing has
+        # been written yet, so cancelling leaves the individual PDFs / TOC / any
+        # partial untouched.
+        if confirm_write is not None and not confirm_write(combined_count, total_target):
+            progress("Write cancelled by user - no combined file was created.")
+            raise CombineCancelledError(
+                f"User declined to write the combined file ({combined_count} "
+                f"of {total_target})."
             )
 
         # Atomic write: fully write the temp file first, then swap it into the

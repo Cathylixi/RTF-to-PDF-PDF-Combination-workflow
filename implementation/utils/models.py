@@ -5,6 +5,14 @@ from dataclasses import dataclass, field
 DEFAULT_OUTPUT_FILENAME = "combined_pdf.pdf"
 
 
+class CombineCancelledError(Exception):
+    """Raised when the user declines the "create the final file?" confirmation.
+
+    The merge succeeded in memory but the user chose not to write it out, so no
+    combined PDF is produced (individual PDFs, TOC.xlsx and any partial are kept).
+    """
+
+
 class CombineStoppedError(Exception):
     """Raised by ``combine_pdfs`` (stop mode) when a PDF can't be added.
 
