@@ -79,9 +79,9 @@ For when the outputs already exist as PDF (for example BIMO listings) and you do
 not want to re-run the Word conversion. Microsoft Word is not used at all.
 
 1. Select the folder of existing PDFs.
-2. Provide the titles via an Excel with `FILENAME` + `FINAL_TITLE` columns:
-   leave the **Title Excel** box blank to auto-use the folder's `TOC.xlsx`, or
-   click **Browse Excel...** to choose one.
+2. Titles come from the folder's `TOC.xlsx` (`FILENAME` + `FINAL_TITLE`
+   columns). If the folder has no `TOC.xlsx`, you're prompted to pick a title
+   Excel.
 3. Pick which PDFs to include from the same checklist as above.
 4. Adjust the combine order, then **review/edit titles** in the `TOC.xlsx` that
    pops up in Excel (same pause as the RTF workflow, step 7 above), then

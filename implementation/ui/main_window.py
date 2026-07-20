@@ -39,7 +39,6 @@ class MainWindow:
         self.root.minsize(780, 580)
 
         self.folder_path_var = tk.StringVar()
-        self.excel_path_var = tk.StringVar()
         self.recursive_var = tk.BooleanVar(value=False)
         self.overwrite_pdfs_var = tk.BooleanVar(value=True)
         self.create_toc_var = tk.BooleanVar(value=True)
@@ -72,26 +71,14 @@ class MainWindow:
         )
         self.browse_folder_btn.grid(row=0, column=2, padx=6, pady=6)
 
-        ttk.Label(input_frame, text="Title Excel (optional):").grid(
-            row=1, column=0, sticky="w", padx=6, pady=6
-        )
-        self.excel_entry = ttk.Entry(
-            input_frame, textvariable=self.excel_path_var, width=82
-        )
-        self.excel_entry.grid(row=1, column=1, sticky="ew", padx=6, pady=6)
-        self.browse_excel_btn = ttk.Button(
-            input_frame, text="Browse Excel...", command=self._pick_excel
-        )
-        self.browse_excel_btn.grid(row=1, column=2, padx=6, pady=6)
-
         ttk.Label(
             input_frame,
             text=(
-                "Excel is only used by 'Combine Existing PDFs'. "
-                "Leave blank to auto-use TOC.xlsx from the folder."
+                "'Combine Existing PDFs' takes titles from the folder's TOC.xlsx "
+                "(you'll be asked to pick one only if none is found)."
             ),
             foreground="#666666",
-        ).grid(row=2, column=1, sticky="w", padx=6, pady=(0, 6))
+        ).grid(row=1, column=1, sticky="w", padx=6, pady=(0, 6))
 
         input_frame.columnconfigure(1, weight=1)
 
@@ -101,12 +88,10 @@ class MainWindow:
         options_row = ttk.Frame(action_frame)
         options_row.pack(fill="x", padx=6, pady=6)
 
-        self.recursive_checkbox = ttk.Checkbutton(
-            options_row,
-            text="Include subfolders",
-            variable=self.recursive_var,
-        )
-        self.recursive_checkbox.pack(side="left", padx=6)
+        # NOTE: the "Include subfolders" and "Split into separate T/F/L files"
+        # checkboxes were removed from the UI on request. Their backing vars
+        # (recursive_var / split_tfl_var) are kept at their default False, so the
+        # underlying code paths stay intact but are simply never triggered.
 
         self.overwrite_pdfs_checkbox = ttk.Checkbutton(
             options_row,
@@ -121,13 +106,6 @@ class MainWindow:
             variable=self.create_toc_var,
         )
         self.create_toc_checkbox.pack(side="left", padx=6)
-
-        self.split_tfl_checkbox = ttk.Checkbutton(
-            options_row,
-            text="Split into separate T/F/L files",
-            variable=self.split_tfl_var,
-        )
-        self.split_tfl_checkbox.pack(side="left", padx=6)
 
         self.skip_bad_checkbox = ttk.Checkbutton(
             options_row,
@@ -181,14 +159,6 @@ class MainWindow:
         path = filedialog.askdirectory(title="Select RTF / PDF Folder")
         if path:
             self.folder_path_var.set(path)
-
-    def _pick_excel(self) -> None:
-        path = filedialog.askopenfilename(
-            title="Select Title Excel (FILENAME + FINAL_TITLE)",
-            filetypes=[("Excel files", "*.xlsx"), ("All files", "*.*")],
-        )
-        if path:
-            self.excel_path_var.set(path)
 
     def _validate_inputs(self) -> bool:
         folder_path = self.folder_path_var.get().strip()
@@ -309,16 +279,9 @@ class MainWindow:
     def _resolve_excel_path(self, folder_path: str) -> Optional[str]:
         """Return the title Excel to use for the PDF-only combine, or None.
 
-        Order: a manually chosen Excel wins; otherwise the folder's TOC.xlsx if
-        present; otherwise prompt the user to pick one.
+        Uses the folder's TOC.xlsx if present; otherwise prompts the user to
+        pick one.
         """
-        manual = self.excel_path_var.get().strip()
-        if manual:
-            if not os.path.isfile(manual):
-                messagebox.showerror("Error", f"Excel file not found:\n{manual}")
-                return None
-            return manual
-
         default_toc = os.path.join(folder_path, "TOC.xlsx")
         if os.path.isfile(default_toc):
             self._log(f"[INFO] Using existing title Excel: {default_toc}")
@@ -867,11 +830,8 @@ class MainWindow:
     def _set_busy(self, busy: bool) -> None:
         state = "disabled" if busy else "normal"
         self.browse_folder_btn.configure(state=state)
-        self.browse_excel_btn.configure(state=state)
-        self.recursive_checkbox.configure(state=state)
         self.overwrite_pdfs_checkbox.configure(state=state)
         self.create_toc_checkbox.configure(state=state)
-        self.split_tfl_checkbox.configure(state=state)
         self.skip_bad_checkbox.configure(state=state)
         self.run_btn.configure(state=state)
         self.run_pdf_only_btn.configure(state=state)
