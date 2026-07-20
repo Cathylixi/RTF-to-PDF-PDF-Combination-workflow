@@ -71,15 +71,6 @@ class MainWindow:
         )
         self.browse_folder_btn.grid(row=0, column=2, padx=6, pady=6)
 
-        ttk.Label(
-            input_frame,
-            text=(
-                "'Combine Existing PDFs' takes titles from the folder's TOC.xlsx "
-                "(you'll be asked to pick one only if none is found)."
-            ),
-            foreground="#666666",
-        ).grid(row=1, column=1, sticky="w", padx=6, pady=(0, 6))
-
         input_frame.columnconfigure(1, weight=1)
 
         action_frame = ttk.LabelFrame(self.root, text="2. Options / Action")
