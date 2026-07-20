@@ -184,10 +184,9 @@ class MainWindow:
             "  1. Let you pick which RTF files to include.\n"
             "  2. Convert the selected RTFs to PDF using Microsoft Word.\n"
             "  3. Pop up a dialog so you can adjust the combine order.\n"
-            "  4. Write TOC.xlsx with extracted titles.\n"
+            "  4. Write TOC.xlsx and let you review/edit the titles.\n"
             "  5. Add a bookmark to each generated PDF.\n"
-            "  6. Combine into one PDF (or separate T/F/L files if that option\n"
-            "     is checked), each with a clickable TOC.\n\n"
+            "  6. Combine into one PDF with a clickable table of contents.\n\n"
             "Existing PDFs may be overwritten. Continue?",
         )
         if not confirm:
@@ -316,11 +315,10 @@ class MainWindow:
             "Confirm Combine Existing PDFs",
             "This will (no RTF conversion / Microsoft Word is NOT used):\n"
             "  1. Let you pick which existing PDFs to include.\n"
-            "  2. Take titles from the Excel above.\n"
-            "  3. Pop up a dialog so you can adjust the combine order.\n"
-            "  4. Write TOC.xlsx, add a bookmark to each PDF.\n"
-            "  5. Combine into one PDF (or separate T/F/L files if that option\n"
-            "     is checked), each with a clickable TOC.\n\n"
+            "  2. Take titles from the folder's TOC.xlsx.\n"
+            "  3. Let you review/edit titles and adjust the combine order.\n"
+            "  4. Add a bookmark to each PDF.\n"
+            "  5. Combine into one PDF with a clickable table of contents.\n\n"
             "Continue?",
         )
         if not confirm:
