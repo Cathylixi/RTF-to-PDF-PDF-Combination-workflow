@@ -300,6 +300,7 @@ class MainWindow:
             except Exception as exc:
                 logger.exception("Phase 1 worker failed")
                 self._enqueue_log(f"[ERROR] {exc}")
+                self._enqueue("error", f"The RTF-to-PDF conversion failed:\n\n{exc}")
                 self._enqueue("done", None)
 
         self._worker = threading.Thread(target=worker, daemon=True)
@@ -472,6 +473,7 @@ class MainWindow:
             except Exception as exc:
                 logger.exception("PDF-only phase 1 worker failed")
                 self._enqueue_log(f"[ERROR] {exc}")
+                self._enqueue("error", f"Reading the existing PDFs failed:\n\n{exc}")
                 self._enqueue("done", None)
 
         self._worker = threading.Thread(target=worker, daemon=True)
@@ -555,13 +557,14 @@ class MainWindow:
                 )
             except Exception as exc:
                 logger.exception("Phase 2 worker failed")
-                self._enqueue_log(f"[ERROR] {exc}")
-                self._enqueue_log(
-                    "[HINT] Your PDFs and TOC.xlsx were kept (and any successful "
-                    "files were saved to combined_pdf_partial.pdf). You can retry with "
-                    "'Combine Existing PDFs + Add Bookmarks' without re-converting - "
-                    "un-check the problem file in the selection window to skip it."
+                hint = (
+                    "Your PDFs and TOC.xlsx were kept (and any successful files "
+                    "were saved to combined_pdf_partial.pdf). You can retry with "
+                    "'Combine Existing PDFs + Add Bookmarks' without re-converting."
                 )
+                self._enqueue_log(f"[ERROR] {exc}")
+                self._enqueue_log(f"[HINT] {hint}")
+                self._enqueue("error", f"The combine step failed:\n\n{exc}\n\n{hint}")
                 # Plain error path: release the UI.
                 self._enqueue("done", None)
 
@@ -785,6 +788,9 @@ class MainWindow:
         resume = find_partial_resume(folder_path, DEFAULT_OUTPUT_FILENAME)
         if resume is None:
             self._log("[ERROR] Could not find the partial file to resume from.")
+            messagebox.showerror(
+                "Error", "Could not find the partial file to resume from."
+            )
             self._set_busy(False)
             return
         partial_path, already_names = resume
@@ -829,6 +835,8 @@ class MainWindow:
                         "These file(s) could not be combined and were skipped:\n\n"
                         + "\n".join(payload),
                     )
+                elif kind == "error":
+                    messagebox.showerror("Error", str(payload))
                 elif kind == "confirm_write":
                     payload["holder"]["answer"] = messagebox.askyesno(
                         "Create Combined File?",
