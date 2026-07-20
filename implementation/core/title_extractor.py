@@ -103,7 +103,11 @@ def _find_title_in_group(centered_paragraphs: list[str]) -> str:
 
         title_parts = [text]
         for next_text in centered_paragraphs[index + 1 : index + 1 + MAX_CONTINUATION_LINES]:
-            if _starts_with_title_prefix(next_text):
+            # Stop only at a real NEW numbered heading ("Listing 16.2.8.7").
+            # A descriptive line that merely starts with the prefix - e.g.
+            # "Listing of Death" - is part of THIS title and must be kept, not
+            # mistaken for the start of a second title.
+            if _is_numbered_tfl_heading(next_text):
                 break
             title_parts.append(next_text)
 
@@ -125,3 +129,15 @@ def _normalize_spaces(text: str) -> str:
 
 def _starts_with_title_prefix(text: str) -> bool:
     return text.startswith(TITLE_PREFIXES)
+
+
+# A real Table/Figure/Listing heading is the prefix followed by a NUMBER
+# (e.g. "Listing 16.2.8.7", "Table 14.1", "Figure 2"). Text comes in already
+# whitespace-normalized (_clean_word_text), so a single "\s+" is enough. This
+# deliberately does NOT match descriptive lines like "Listing of Death" (prefix
+# followed by a word), so those stay part of the current title.
+_NUMBERED_TFL_RE = re.compile(r"^(?:Table|Figure|Listing)\s+\d")
+
+
+def _is_numbered_tfl_heading(text: str) -> bool:
+    return bool(_NUMBERED_TFL_RE.match(text))
