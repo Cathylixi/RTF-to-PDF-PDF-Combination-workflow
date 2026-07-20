@@ -97,18 +97,20 @@ encrypted):
 - **Skip (tick the checkbox):** the bad file is skipped and the rest are
   combined, so a single run yields a complete output missing only that file.
   Skipped files are reported in the log and a popup.
-- **Stop (default):** the tool stops at the bad file and saves the good ones to
-  `combined_pdf_partial.pdf`, plus a `..._partial.filelist.txt` manifest of what
-  it contains. A popup reports **`Combined X of Y files`**, names the file that
-  stopped it, and offers to **continue now**:
-  - **Yes** — after you fix/replace the bad file, it re-opens the checklist with
-    the already-combined files auto-unchecked and continues onto the partial. If
-    it stops again, the same `Combined X of Y — continue?` popup reappears, so
-    multiple bad files can be worked through one at a time. `combine_pdfs` raises
-    a `CombineStoppedError` carrying the `combined`/`total` counts; the manifest
-    accumulates the **real source names across resumes** (never the partial's own
-    name) so nothing already combined is ever re-combined.
-  - **No** — the partial + manifest are kept for a later manual resume.
+- **Stop (default):** the tool stops at the bad file and asks two questions,
+  reporting **`Combined X of Y files`** and naming the file that stopped it.
+  `combine_pdfs` raises a `CombineStoppedError` carrying the `combined`/`total`
+  counts and the partial path:
+  1. **"Save the X completed files now?"** — Yes keeps them in
+     `combined_pdf_partial.pdf` (+ a `..._partial.filelist.txt` manifest); No
+     deletes the partial (nothing kept).
+  2. If saved, **"Continue combining the rest now?"** — Yes re-opens the
+     checklist with the already-saved files auto-unchecked and continues onto
+     the partial. If it stops again, the same save/continue pair reappears, so
+     multiple bad files can be handled one at a time. The manifest accumulates
+     the **real source names across resumes** (never the partial's own name), so
+     nothing already combined is ever re-combined. No keeps the saved partial
+     for a later manual resume.
 
 Conceptually a full `Y of Y` combine is just the perfect case of `X of Y`: you
 always keep what's done and only ever add what's left.

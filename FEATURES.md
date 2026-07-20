@@ -108,19 +108,23 @@ If a PDF can't be combined (for example a damaged or encrypted file), you choose
 what happens with the checkbox **"On error, skip the bad file and finish
 (else stop and keep a partial)"**:
 
-**Stop (default):** the tool **stops at the bad file and keeps the ones that
-already worked**, saving them to `combined_pdf_partial.pdf`. A popup tells you
-**"Combined X of Y files"** (e.g. "Combined 6 of 10"), names the file that
-stopped it, and asks **"Continue combining the rest now?"**:
+**Stop (default):** the tool **stops at the bad file** and asks you two things,
+naming the file that stopped it and showing **"Combined X of Y"** (e.g.
+"Combined 6 of 10"):
 
-- **Yes** → fix or replace the bad file, then it re-opens the file checklist
-  with the already-combined files **auto-unchecked**, and continues onto the
-  partial to build one complete file. If it hits *another* bad file, you get the
-  same "Combined X of Y — continue?" popup again — so you can work through them
-  one at a time, and **nothing already combined is ever redone**.
-- **No** → it keeps the partial (and its list) so you can resume later from the
-  **Combine Existing PDFs + Add Bookmarks** button, which does the same auto-
-  unchecking.
+1. **"Save the X completed files now?"**
+   - **Yes** → the X good files are kept in `combined_pdf_partial.pdf` so you
+     don't redo them.
+   - **No** → they're discarded (nothing kept).
+2. Then, if you saved, **"Continue combining the rest now?"**
+   - **Yes** → fix or replace the bad file, then it re-opens the file checklist
+     with the already-saved files **auto-unchecked**, and continues onto the
+     partial to build one complete file. If it hits *another* bad file, you get
+     the same save/continue pair again — so you can work through them one at a
+     time, and **nothing already combined is ever redone**.
+   - **No** → it keeps the saved partial (and its list) so you can resume later
+     from the **Combine Existing PDFs + Add Bookmarks** button, which does the
+     same auto-unchecking.
 
 Think of it as *"combine 200 of 200"* just being the perfect case of *"combine
 X of Y"* — you always keep what's done and only ever add what's left.

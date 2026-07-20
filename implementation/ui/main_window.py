@@ -730,22 +730,45 @@ class MainWindow:
         combined = data["combined"]
         total = data["total"]
         remaining = max(0, total - combined)
-        cont = messagebox.askyesno(
-            "Combine Incomplete",
+        partial = data["partial_path"]
+
+        # Step 1: ask whether to SAVE the completed files first. (combine_pdfs
+        # already wrote the partial; if the user declines we delete it again.)
+        if not messagebox.askyesno(
+            "Save Completed Files?",
             f"Combined {combined} of {total} file(s).\n\n"
             f"'{data['stopped_file']}' couldn't be added, so the set isn't "
-            f"complete yet. The {combined} completed file(s) were saved to "
-            f"{os.path.basename(data['partial_path'])}.\n\n"
-            f"Fix or replace that file, then click Yes to continue combining the "
-            f"remaining {remaining}.\n\n"
+            f"complete.\n\nSave the {combined} completed file(s) now, so you can "
+            "continue later without redoing them?",
+        ):
+            manifest = os.path.splitext(partial)[0] + ".filelist.txt"
+            for leftover in (partial, manifest):
+                if os.path.exists(leftover):
+                    try:
+                        os.remove(leftover)
+                    except OSError:
+                        pass
+            self._log("[INFO] The completed files were NOT saved (discarded).")
+            self._set_busy(False)
+            return
+        self._log(
+            f"[INFO] Saved {combined} completed file(s) to "
+            f"{os.path.basename(partial)}."
+        )
+
+        # Step 2: ask whether to CONTINUE combining the rest now.
+        if not messagebox.askyesno(
+            "Continue Combining?",
+            f"Saved {combined} of {total}. Fix or replace "
+            f"'{data['stopped_file']}', then continue combining the remaining "
+            f"{remaining}?\n\n"
             "(If it can't be fixed, click No and re-run with 'skip the bad file' "
             "checked - continuing without fixing it will just stop at the same "
             "file again.)\n\nContinue now?",
-        )
-        if not cont:
+        ):
             self._log(
-                "[INFO] Stopped. The partial file and its list were kept - you "
-                "can resume later with 'Combine Existing PDFs + Add Bookmarks'."
+                "[INFO] Stopped. The saved partial was kept - you can resume "
+                "later with 'Combine Existing PDFs + Add Bookmarks'."
             )
             self._set_busy(False)
             return
