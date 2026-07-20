@@ -12,8 +12,9 @@ It offers two entry points:
 - **Combine Existing PDFs + Add Bookmarks** — combine PDFs you already have,
   skipping the Microsoft Word conversion entirely.
 
-The output can be a single `combined_pdf.pdf` or, if you choose, separate
-`combined_table.pdf` / `combined_figure.pdf` / `combined_listing.pdf` files.
+The output is a single `combined_pdf.pdf`. To keep categories apart, the file
+checklist has **Table / Figure / Listing** quick-select buttons — pick one and
+run once per category.
 
 For a plain-language feature overview, see [FEATURES.md](FEATURES.md).
 
@@ -69,9 +70,9 @@ tool then runs the pipeline:
     `Combined X of Y - create the final combined_pdf.pdf?` (Yes writes it, No
     skips creating it); this appears for every run, including a complete
     `Y of Y`. On Yes, a clickable Table of Contents page is optionally inserted.
-    The result is either a single `combined_pdf.pdf` or, if **Split into separate
-    T/F/L files** is checked, one `combined_<category>.pdf` per category (split
-    mode writes directly, without the per-file confirm).
+    The result is a single `combined_pdf.pdf`. (To keep categories apart, use the
+    **Table / Figure / Listing** quick-select buttons in the file checklist to
+    combine one category per run.)
 
 ### B. Combine Existing PDFs + Add Bookmarks (skip conversion)
 
@@ -84,9 +85,8 @@ not want to re-run the Word conversion. Microsoft Word is not used at all.
    Excel.
 3. Pick which PDFs to include from the same checklist as above.
 4. Adjust the combine order, then **review/edit titles** in the `TOC.xlsx` that
-   pops up in Excel (same pause as the RTF workflow, step 7 above), then
-   bookmark, combine, and (optionally) build the clickable TOC — with the same
-   single-file / split-by-T/F/L choice as above.
+   pops up in Excel (same pause as the RTF workflow, step 8 above), then
+   bookmark, combine, and (optionally) build the clickable TOC.
 
 ### Combine failure handling
 
@@ -232,13 +232,12 @@ SAS_TOC_Workflow_Tool/SAS_TOC_Workflow_Tool.exe
   **Add existing PDFs** step or the **Combine Existing PDFs** mode.
 - Added existing PDFs are **copied** into the working folder (originals are never
   modified). If a name clashes with an existing file, an `_added` suffix is used.
-- Generated outputs (`combined_pdf.pdf`, the `combined_<category>.pdf` split
-  files, and any `_partial` rescue files) are automatically excluded when the
-  folder is re-scanned, so they are never fed back into a later combine.
-- The final output is `combined_pdf.pdf` in the selected folder, or the separate
-  `combined_table.pdf` / `combined_figure.pdf` / `combined_listing.pdf` files
-  when **Split into separate T/F/L files** is checked. Splitting is one or the
-  other — the single combined file is not produced when splitting.
+- Generated outputs (`combined_pdf.pdf` and any `_partial` rescue files) are
+  automatically excluded when the folder is re-scanned, so they are never fed
+  back into a later combine.
+- The final output is `combined_pdf.pdf` in the selected folder. To keep
+  categories separate, use the **Table / Figure / Listing** quick-select buttons
+  in the file checklist and run once per category.
 - If `combined_pdf.pdf` already exists, the tool asks for confirmation
   before overwriting it.
 - The combine-order dialog appears between the RTF-to-PDF stage and the

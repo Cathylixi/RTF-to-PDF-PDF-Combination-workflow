@@ -65,6 +65,17 @@ class FileSelectDialog:
         ttk.Button(toolbar, text="Clear All", command=self._clear_all).pack(
             side=tk.LEFT, padx=(6, 0)
         )
+        # Quick T/F/L filters: check ONLY that category (by file-name prefix) and
+        # uncheck everything else, so the run combines just those files.
+        ttk.Button(
+            toolbar, text="Table", command=lambda: self._select_category("t")
+        ).pack(side=tk.LEFT, padx=(12, 0))
+        ttk.Button(
+            toolbar, text="Figure", command=lambda: self._select_category("f")
+        ).pack(side=tk.LEFT, padx=(6, 0))
+        ttk.Button(
+            toolbar, text="Listing", command=lambda: self._select_category("l")
+        ).pack(side=tk.LEFT, padx=(6, 0))
         self.count_var = tk.StringVar(value="")
         ttk.Label(toolbar, textvariable=self.count_var).pack(side=tk.RIGHT)
 
@@ -127,6 +138,18 @@ class FileSelectDialog:
             var.set(False)
         self._update_count()
 
+    def _select_category(self, category: str) -> None:
+        """Check ONLY the files of one TFL category and uncheck the rest.
+
+        Category is inferred from the file name's leading letter
+        (t -> Table, f -> Figure, l -> Listing), matching the usual SAS naming
+        (t-14-..., f-14-..., l-16-...). Lets the user combine just Tables, just
+        Figures, or just Listings in one run.
+        """
+        for path, var in zip(self._paths, self._vars):
+            var.set(_category_of(path) == category)
+        self._update_count()
+
     def _update_count(self) -> None:
         selected = sum(1 for var in self._vars if var.get())
         self.count_var.set(f"{selected} of {len(self._vars)} selected")
@@ -169,3 +192,14 @@ class FileSelectDialog:
         x = px + (pw - dw) // 2
         y = py + (ph - dh) // 2
         self.top.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+
+
+def _category_of(path: str) -> str:
+    """Return the TFL category letter for a file, from its leading letter:
+    't' (Table), 'f' (Figure), 'l' (Listing), or '' for anything else.
+
+    Matches the usual SAS output naming (t-14-..., f-14-..., l-16-...).
+    """
+    name = os.path.basename(path).strip().lower()
+    first = name[0] if name else ""
+    return first if first in ("t", "f", "l") else ""

@@ -35,13 +35,12 @@ For how to use it, see [README.md](README.md).
      `Y of Y` run.
    - adds a **clickable table-of-contents page** at the front.
 
-**Options:** include subfolders, overwrite existing PDFs, turn the
-table-of-contents page on/off, **split into separate T/F/L files**, and choose
-**skip-vs-stop on a bad file** (both below).
+**Options:** overwrite existing PDFs, turn the table-of-contents page on/off,
+and choose **skip-vs-stop on a bad file** (below). You can also combine just one
+category at a time (below).
 
 **Result:** in the same folder you get one PDF per report, a `TOC.xlsx`, and
-the final `combined_pdf.pdf` (or the separate `combined_table/figure/listing.pdf`
-files if you chose to split).
+the final `combined_pdf.pdf`.
 
 ---
 
@@ -51,7 +50,7 @@ Sometimes only part of the package is RTF; the rest is already PDF (e.g. BIMO
 listings). After the RTF conversion, the tool asks **"Add existing PDFs?"** — say
 yes, pick a folder, and tick which PDFs to bring in (Select All available). They
 join the converted files and everything is combined together, in the order you
-set, into one output (or split T/F/L files).
+set, into one output.
 
 - The added PDFs are **copied into the working folder** — your original files are
   never changed.
@@ -70,35 +69,29 @@ produced elsewhere.
 
 It also pops up the same **tick-which-files-to-include** checklist first, then
 does the bookmark + combine + table-of-contents work, but skips conversion.
-Titles come from an Excel (two columns: `FILENAME` and `FINAL_TITLE`):
-
-- Leave the **Title Excel** box blank and it automatically uses the `TOC.xlsx`
-  already in the folder (handy right after a failed run).
-- Or click **Browse Excel...** to pick your own title list.
+Titles come from the folder's `TOC.xlsx` (two columns: `FILENAME` and
+`FINAL_TITLE`) — handy right after a failed run. If the folder has no `TOC.xlsx`,
+you're prompted to pick a title Excel.
 
 Microsoft Word is not used in this mode.
 
 ---
 
-## Split into separate T / F / L files
+## Combine just Tables, just Figures, or just Listings
 
-Check **Split into separate T/F/L files** and, instead of one big
-`combined_pdf.pdf`, the tool makes one file per category:
-`combined_table.pdf`, `combined_figure.pdf`, `combined_listing.pdf` — each with
-its own bookmarks and clickable table of contents.
+In the file-selection window, besides **Select All** / **Clear All**, there are
+three quick buttons — **Table**, **Figure**, **Listing**. Clicking one checks
+**only** the files of that category and unchecks the rest (based on the file
+name — `t-...` = Table, `f-...` = Figure, `l-...` = Listing).
 
-It's one or the other: with this checked you get **only** the split files, and
-the single `combined_pdf.pdf` is **not** produced. Leave it unchecked to get the
-one combined file instead.
+So to get category-separated outputs, run the workflow once per category:
+pick **Table** → combine → rename the output; then **Figure** → combine; then
+**Listing** → combine. Each run produces a normal `combined_pdf.pdf` containing
+only that category.
 
 Why you'd want this:
 - Clients sometimes need Table / Figure / Listing kept apart for cross-checking.
-- Listings are often huge; splitting keeps each file smaller and easier to open.
-
-It works for both the RTF workflow and "Combine Existing PDFs". If one category
-runs into a bad file, the other categories still finish. (Anything not
-recognized as T/F/L would go to `combined_other.pdf`, but that normally
-shouldn't happen.)
+- Listings are often huge; doing them alone keeps that file smaller.
 
 ---
 
