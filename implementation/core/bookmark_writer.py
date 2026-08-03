@@ -42,7 +42,12 @@ def write_bookmark(pdf_path: str, title: str) -> WriteResult:
         if len(writer.pages) == 0:
             return WriteResult(success=False, error="PDF has no pages")
 
-        writer.add_outline_item(title=title.strip(), page_number=0)
+        # PDF bookmarks show on a single line, so any line breaks in a multi-line
+        # title would make the segments run together (e.g. "ModelRandomized").
+        # Collapse all whitespace (incl. newlines) to single spaces so the
+        # bookmark reads cleanly: "... MMRM Model Randomized Treatment Period ...".
+        bookmark_title = " ".join(title.split())
+        writer.add_outline_item(title=bookmark_title, page_number=0)
 
         with open(tmp_path, "wb") as fp:
             writer.write(fp)
