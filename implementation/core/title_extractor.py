@@ -7,15 +7,15 @@ Strategy:
   is left/right/tab aligned in TFL templates, so this filter cleanly
   removes it without needing keyword blacklists.
 - Inside each centered group, find the first paragraph that starts with
-  "Table " / "Figure " / "Listing " and concatenate up to a few following
-  centered paragraphs as the continuation lines.
+  "Table " / "Figure " / "Listing " and concatenate ALL following centered
+  paragraphs (subtitles) as continuation lines, stopping only at the next
+  numbered TFL heading. There is no fixed cap on the number of subtitle lines.
 """
 
 import re
 from typing import Any
 
 TITLE_PREFIXES = ("Table ", "Figure ", "Listing ")
-MAX_CONTINUATION_LINES = 3
 WD_ALIGN_CENTER = 1
 HEADER_TYPES = (1, 2, 3)
 
@@ -102,11 +102,11 @@ def _find_title_in_group(centered_paragraphs: list[str]) -> str:
             continue
 
         title_parts = [text]
-        for next_text in centered_paragraphs[index + 1 : index + 1 + MAX_CONTINUATION_LINES]:
-            # Stop only at a real NEW numbered heading ("Listing 16.2.8.7").
-            # A descriptive line that merely starts with the prefix - e.g.
-            # "Listing of Death" - is part of THIS title and must be kept, not
-            # mistaken for the start of a second title.
+        # Keep ALL following centered subtitle lines (no fixed cap), stopping
+        # only at a real NEW numbered heading ("Listing 16.2.8.7"). A descriptive
+        # line that merely starts with the prefix - e.g. "Listing of Death" - is
+        # part of THIS title and must be kept, not mistaken for a second title.
+        for next_text in centered_paragraphs[index + 1 :]:
             if _is_numbered_tfl_heading(next_text):
                 break
             title_parts.append(next_text)
