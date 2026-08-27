@@ -25,7 +25,11 @@ For how to use it, see [README.md](README.md).
    up blank or wrong), so this is your chance to type them in. Fix the
    `FINAL_TITLE` column, **save (Ctrl+S)**, then click **OK** to continue. The
    titles you save here are the ones used in the bookmarks and the table of
-   contents. (Just edit titles — the order is the one you set in step 6.)
+   contents. **You can also change the order here:** step 6 set the *initial*
+   row order, but this `TOC.xlsx` is the final say — move whole rows
+   (`FILENAME` + `FINAL_TITLE` together) up or down and the combined PDF follows
+   the saved row order. (Don't edit the `FILENAME` column itself — that would
+   break matching.)
 8. The tool then:
    - adds a **bookmark** to each PDF (using your reviewed titles),
    - **combines** them, and — **before writing the file** — asks
@@ -170,7 +174,9 @@ At the end of Stage 1 you just have ordinary PDFs — **no bookmarks yet**.
    the order. This order is what everything downstream follows.
 2. The tool **writes `TOC.xlsx` and opens it in Excel, then pauses.** You fix any
    missing/wrong titles in the `FINAL_TITLE` column, **save**, and click **OK**.
-   (You only edit titles here — the order is the one you just set.)
+   You can also **fine-tune the order** here by moving whole rows — the combine
+   follows the saved row order, so this Excel is the final say on order (the
+   dialog in the previous step only set the starting order).
 
 ### Stage 2 — Bookmark and combine (5 sub-steps)
 

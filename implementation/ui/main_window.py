@@ -598,9 +598,11 @@ class MainWindow:
         regenerate it), the titles saved here flow straight into the per-PDF
         bookmarks and the clickable TOC page.
 
-        Note: only titles are meant to be edited here - the combine order is
-        already fixed by the sort dialog, and editing the FILENAME column would
-        break matching (that file would then be reported as missing).
+        Note: the sort dialog set the INITIAL row order, but this TOC.xlsx is the
+        final say - the user may reorder rows here and the combine follows the
+        saved row order. Rows must be moved WHOLE (FILENAME + FINAL_TITLE
+        together); editing the FILENAME column would break matching (that file
+        would then be reported as missing).
 
         Returns True to proceed with the combine, False if the user cancelled
         (or TOC.xlsx could not be written).
@@ -634,8 +636,11 @@ class MainWindow:
             "Check the FINAL_TITLE column and fill in or fix any titles that are "
             "missing or wrong (some may be blank if they couldn't be read from "
             "the report header).\n\n"
+            "You can also change the combine ORDER here: move whole rows "
+            "(FILENAME + FINAL_TITLE together) up or down. The final PDF follows "
+            "this saved row order.\n\n"
             "Then SAVE the file (Ctrl+S) - you can leave Excel open.\n\n"
-            "Click OK to combine using the saved titles, or Cancel to abort.",
+            "Click OK to combine using the saved titles and order, or Cancel to abort.",
         )
 
     def _add_existing_pdfs(self, phase1: Phase1Result) -> None:

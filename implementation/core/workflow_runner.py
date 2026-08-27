@@ -485,11 +485,19 @@ def run_combine_phase(
         raise RuntimeError("No bookmarks were written. Aborting combine step.")
 
     progress("Step 6/6: Combining PDFs and creating clickable TOC...")
-    ordered_path_index = {info.path: idx for idx, info in enumerate(pdf_infos)}
-    bookmarked_paths = sorted(
-        (pair.pdf.path for pair in match_result.matched),
-        key=lambda path: ordered_path_index.get(path, len(ordered_path_index)),
+    # Combine in TOC.xlsx ROW order. The Excel read back in step 2 is the final
+    # say on order: the sort dialog only seeds the initial rows, but the user can
+    # reorder rows during the title-review pause, and the saved TOC is what we
+    # read here. `excel_result.mapping` preserves the TOC's top-to-bottom row
+    # order, so ordering by each matched row's position in it makes the combined
+    # PDF follow exactly what the user saved. (When no review happened, the TOC
+    # was written straight from the sort-dialog order, so this is identical to it.)
+    toc_row_index = {fname: i for i, fname in enumerate(excel_result.mapping.keys())}
+    ordered_pairs = sorted(
+        match_result.matched,
+        key=lambda pair: toc_row_index.get(pair.excel_filename, len(toc_row_index)),
     )
+    bookmarked_paths = [pair.pdf.path for pair in ordered_pairs]
 
     if phase1.split_by_tfl:
         _combine_split_by_tfl(

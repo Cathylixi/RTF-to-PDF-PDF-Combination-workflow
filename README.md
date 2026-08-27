@@ -56,9 +56,11 @@ tool then runs the pipeline:
    waits. Fix any missing or wrong titles in the `FINAL_TITLE` column (some may
    be blank when the header couldn't be read), **save**, and click `OK`. The
    combine step then **reuses this edited `TOC.xlsx`** (it is not overwritten),
-   so your titles flow into the bookmarks and the clickable TOC. Only titles are
-   edited here — the combine order stays as set in step 6. Click `Cancel` to
-   abort.
+   so your titles flow into the bookmarks and the clickable TOC. You can also
+   **reorder rows here** (move whole rows — `FILENAME` + `FINAL_TITLE` together);
+   the combine follows the saved row order, so this Excel is the final say on
+   order, and step 6 only sets the starting order. Don't edit the `FILENAME`
+   column itself (that breaks matching). Click `Cancel` to abort.
 9. Read the (edited) `TOC.xlsx` and match each row to a PDF.
    `TOC.xlsx` is authoritative: **every row must resolve to a PDF in the folder**.
    If any listed file is missing, the run **stops with an error** naming the
@@ -241,9 +243,10 @@ SAS_TOC_Workflow_Tool/SAS_TOC_Workflow_Tool.exe
 - If `combined_pdf.pdf` already exists, the tool asks for confirmation
   before overwriting it.
 - The combine-order dialog appears between the RTF-to-PDF stage and the
-  TOC.xlsx stage. Re-ordering only changes the row order inside
-  `TOC.xlsx`, the bookmark order, and the page order of the combined
-  PDF; it does not regenerate any PDFs.
+  TOC.xlsx stage. It sets the **initial** row order of `TOC.xlsx`; you can then
+  reorder rows during the title-review pause, and the combine follows the
+  **saved** `TOC.xlsx` row order. Re-ordering only changes the bookmark order
+  and the page order of the combined PDF; it does not regenerate any PDFs.
 - Cancelling the combine-order dialog aborts the rest of the workflow.
   The PDFs that were already generated remain in the folder.
 - The `Create clickable TOC page in combined PDF` checkbox is enabled by
