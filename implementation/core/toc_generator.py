@@ -33,7 +33,10 @@ MARGIN_BOTTOM = 54
 TITLE_GAP = 30
 INDENT_PER_LEVEL = 18
 PAGE_NUMBER_WIDTH = 42
-PAGE_NUMBER_GAP = 12
+# Whitespace kept between the (wrapped) title column and the page-number column.
+# Deliberately generous: long titles wrap well before they can reach the page
+# number, so the title text never crowds or overlaps the number on the right.
+PAGE_NUMBER_GAP = 48
 MIN_TITLE_WIDTH = 120
 HYPERLINK_BLUE = (0.0, 0.0, 0.93)
 TITLE_COLOR = (0.0, 0.0, 0.0)
